@@ -137,7 +137,7 @@ function renderTileMapSelector(container, linkPropertyLayer, projectLinkLayer, t
         label: option.label,
         checked: option.checked,
         tooltip: option.tooltip,
-        style: "font-size: 12px"
+        style: "font-size: 12px; font-weight: normal;"
       })}
     </div>
   `;
