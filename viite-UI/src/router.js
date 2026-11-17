@@ -110,6 +110,12 @@ export function initNavigation({ map, models }) {
 	// Restart history so tests can reset app state between runs.
 	// the application before each test.
   Backbone.history.stop();
+
+	// On page load, a bare project layer URL (no project id) goes to root.
+	if ((/^#roadAddressProject\/?$/).test(window.location.hash)) {
+		history.replaceState(null, '', window.location.pathname + window.location.search);
+	}
+
 	Backbone.history.start();
 
 	// Public navigation helpers used by UI modules.
