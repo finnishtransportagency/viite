@@ -131,7 +131,7 @@ The local file is ignored by Git. Restart Vite after changing its values.
 
 From the repository root, start the database (Docker desktop should be open), backend, and frontend:
 ```
-npm run start
+npm start
 ```
 
 The frontend is available at <http://localhost:9003/>.

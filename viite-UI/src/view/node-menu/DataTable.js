@@ -1,4 +1,5 @@
 import { ViiteEnumerations } from '@utils/ViiteEnumerations.js';
+import { dateutil } from '@utils/DateUtils.js';
 
 /**
  * DataTable - Dumb, props-driven table renderer.
@@ -112,7 +113,7 @@ function DataTable(options) {
 const NodeTableUtils = {
 	/**
    * Collapses node points that share the same road/part/addr into single rows,
-   * marking them 'E', 'J', or 'EJ' based on their beforeAfter values.
+   * marking them 'E', 'J', or 'EJ' and keeping the latest start date.
    */
 	getNodePointsRowsInfo: function (nodePoints) {
 		if (_.isEmpty(nodePoints)) return [];
@@ -135,7 +136,16 @@ const NodeTableUtils = {
 
 		const doubleRows = _.map(doubles, function (g) {
 			const first = _.head(g);
-			return { ...first, beforeAfter: 'EJ' };
+			let latestStartDate = first.startDate;
+			_.each(g, function (row) {
+				if (!row.startDate) return;
+
+				const date = moment(row.startDate, dateutil.FINNISH_DATE_FORMAT);
+				if (!latestStartDate || date.isAfter(moment(latestStartDate, dateutil.FINNISH_DATE_FORMAT))) {
+					latestStartDate = row.startDate;
+				}
+			});
+			return { ...first, beforeAfter: 'EJ', startDate: latestStartDate };
 		});
 
 		const singleRows = _.map(singles, function (g) {
