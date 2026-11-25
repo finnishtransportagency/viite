@@ -6,6 +6,7 @@ import { button } from '@components/button/Button.js';
 import { setNodeMenuState } from '@node-menu/NodeMenu.js';
 import { getNavigation } from '@router.js';
 import { getTemplates } from '@utils/BackendUtils.js';
+import { renderRoadNumber } from '@node-menu/RoadNameTooltip.js';
 
 export function NodeSearchMenu(map, nodeCollection, selectedNodesAndJunctions) {
 	const dataTable = new DataTable();
@@ -221,7 +222,7 @@ export function NodeSearchMenu(map, nodeCollection, selectedNodesAndJunctions) {
 				id: item.id,
 				className: 'junction-template-link node-template-clickable-row',
 				cells: [
-					{ content: item.roadNumber, className: 'junction-road-number' },
+					{ content: renderRoadNumber(item.roadNumber, item.roadName), className: 'junction-road-number' },
 					{ content: item.track, className: 'junction-track' },
 					{ content: item.roadPartNumber, className: 'junction-road-part-number' },
 					{ content: item.addrM, className: 'junction-addr-m' }
@@ -241,7 +242,7 @@ export function NodeSearchMenu(map, nodeCollection, selectedNodesAndJunctions) {
 			(item) => ({
 				id: item.id,
 				className: 'node-point-template-link node-template-clickable-row',
-				cells: [item.roadNumber, item.roadPartNumber, item.addrM]
+				cells: [renderRoadNumber(item.roadNumber, item.roadName), item.roadPartNumber, item.addrM]
 			})
 		);
 		if (hasRowsInGroups(nodePointGroups)) {
@@ -258,7 +259,7 @@ export function NodeSearchMenu(map, nodeCollection, selectedNodesAndJunctions) {
 	function buildSearchResults(nodes) {
 		const items = _.map(nodes || [], (node, index) => ({
 			id: index,
-			tieOsaEt: `${node.roadNumber || ''}/${node.roadPartNumber || ''}/${_.isNil(node.addrMValue) ? 0 : node.addrMValue}`,
+			tieOsaEt: `${renderRoadNumber(node.roadNumber || '', node.roadName)}/${node.roadPartNumber || ''}/${_.isNil(node.addrMValue) ? 0 : node.addrMValue}`,
 			name: node.name || '',
 			type: node.type || '-',
 			nodeNumber: node.nodeNumber || '-'

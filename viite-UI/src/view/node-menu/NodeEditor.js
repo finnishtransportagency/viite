@@ -11,6 +11,7 @@ import { setNodeMenuState } from '@node-menu/NodeMenu.js';
 import { getJunctionPointEditableStatus } from '@utils/BackendUtils.js';
 import { formatCoordinatePair } from '@utils/CoordinateFormatter.js';
 import { showToast } from '@components/toast/Toast.js';
+import { renderRoadNumber } from '@node-menu/RoadNameTooltip.js';
 
 /**
  * NodeEditor - Editable node form with detach, validation and save flows.
@@ -210,7 +211,7 @@ export function NodeEditor(
 			const cells = [
 				...(opts.checkbox          ? [{ className: 'detach-column-left', content: detachJunctionBox(j, rowOpts) }] : []),
 				...(opts.junctionInputNumber ? [{ content: junctionNumberInput(j, opts) }] : []),
-				{ content: NodeTableUtils.asFlexColumn(_.map(jps, 'roadNumber')) },
+				{ content: NodeTableUtils.asFlexColumn(_.map(jps, jp => renderRoadNumber(jp.roadNumber, jp.roadName))) },
 				{ content: NodeTableUtils.asFlexColumn(_.map(jps, 'track')) },
 				{ content: NodeTableUtils.asFlexColumn(_.map(jps, 'roadPartNumber')) },
 				{ content: `<div class="node-flex-column">${junctionAddressCells(jps, opts)}</div>` },
@@ -241,7 +242,7 @@ export function NodeEditor(
 				className: 'node-point-template-static-row',
 				cells: [
 					...(opts.checkbox ? [{ className: 'detach-column-left', content: detachNodePointBox(row, rowOptions(isTemplate)) }] : []),
-					{ content: row.roadNumber }, { content: row.roadPartNumber },
+					{ content: renderRoadNumber(row.roadNumber, row.roadName) }, { content: row.roadPartNumber },
 					{ content: row.addr },       { content: row.beforeAfter }
 				]
 			})

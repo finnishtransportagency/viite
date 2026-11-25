@@ -322,7 +322,11 @@ class ViiteApi(val roadLinkService: RoadLinkService,           val KGVClient: Kg
     val junctionId = params("id").toLong
     val x: Seq[Long] = Seq(junctionId)
     time(logger, s"GET request for /junctions/$junctionId/junction-points") {
-      nodesAndJunctionsService.getJunctionPointsByJunctionIds(x).map(junctionPointsToApi)
+
+      // Get junction points for the given junction ID to access 
+      val points = nodesAndJunctionsService.getJunctionPointsByJunctionIds(x)
+      val names = getRoadNamesByRoadNumbers(points.map(_.roadPart.roadNumber))
+      points.map(point => junctionPointsToApi(point, names))
     }
   }
 
@@ -1503,7 +1507,9 @@ class ViiteApi(val roadLinkService: RoadLinkService,           val KGVClient: Kg
     time(logger, s"GET request for /nodes", params=Some(params.toMap)) {
       if (roadNumber.isDefined) {
         nodesAndJunctionsService.getNodesByRoadAttributes(roadNumber.get, minRoadPartNumber, maxRoadPartNumber) match {
-          case Right(nodes) => Map("success" -> true, "nodes" -> nodes.map(nodeSearchToApi))
+          case Right(nodes) =>
+            val names = getRoadNamesByRoadNumbers(nodes.map(_._2.roadPart.roadNumber))
+            Map("success" -> true, "nodes" -> nodes.map(node => nodeSearchToApi(node) ++ Map("roadName" -> names.get(node._2.roadPart.roadNumber))))
           case Left(errorMessage) => Map("success" -> false, "errorMessage" -> errorMessage)
         }
       } else {
@@ -1532,11 +1538,11 @@ class ViiteApi(val roadLinkService: RoadLinkService,           val KGVClient: Kg
       val authorizedElys = userProvider.getCurrentUser.getAuthorizedElys
       val authorizedEvks = userProvider.getCurrentUser.getAuthorizedEKeskus
 
-      println(s"Authorized ELYs: ${authorizedElys.mkString(", ")}")
-      println(s"Authorized EVKs: ${authorizedEvks.mkString(", ")}")
-
-      Map("nodePointTemplates" -> nodesAndJunctionsService.getNodePointTemplates(authorizedEvks.toSeq).map(nodePointTemplateToApi),
-        "junctionTemplates" -> nodesAndJunctionsService.getJunctionTemplates(authorizedEvks.toSeq).map(junctionTemplateToApi))
+      val nodePoints = nodesAndJunctionsService.getNodePointTemplates(authorizedEvks.toSeq)
+      val junctions = nodesAndJunctionsService.getJunctionTemplates(authorizedEvks.toSeq)
+      val names = getRoadNamesByRoadNumbers(nodePoints.map(_.roadPart.roadNumber) ++ junctions.map(_.roadPart.roadNumber))
+      Map("nodePointTemplates" -> nodePoints.map(point => nodePointTemplateToApi(point, names)),
+        "junctionTemplates" -> junctions.map(junction => junctionTemplateToApi(junction, names)))
     }
   }
 
@@ -1553,7 +1559,7 @@ class ViiteApi(val roadLinkService: RoadLinkService,           val KGVClient: Kg
     time(logger, s"GET request for /node-point-templates/$id") {
       nodesAndJunctionsService.getNodePointTemplateById(id) match {
         case None => halt(NotFound("Node Points Template not found"))
-        case Some(nodePoint) => nodePointTemplateToApi(nodePoint)
+        case Some(nodePoint) => nodePointTemplateToApi(nodePoint, getRoadNamesByRoadNumbers(Seq(nodePoint.roadPart.roadNumber)))
       }
     }
   }
@@ -1571,7 +1577,7 @@ class ViiteApi(val roadLinkService: RoadLinkService,           val KGVClient: Kg
     time(logger, s"GET request for /junction-templates/$id") {
       nodesAndJunctionsService.getJunctionTemplatesById(id) match {
         case None => halt(NotFound("Junction Template not found"))
-        case Some(junctionTemplate) => junctionTemplateToApi(junctionTemplate)
+        case Some(junctionTemplate) => junctionTemplateToApi(junctionTemplate, getRoadNamesByRoadNumbers(Seq(junctionTemplate.roadPart.roadNumber)))
       }
     }
   }
@@ -1793,21 +1799,35 @@ class ViiteApi(val roadLinkService: RoadLinkService,           val KGVClient: Kg
     viiteRoadLinks.map{_.map(roadAddressLinkToApi)}
   }
 
+  private def getRoadNamesByRoadNumbers(roadNumbers: Seq[Long]): Map[Long, String] = {
+    if (roadNumbers.isEmpty) Map.empty
+    else roadNameService.getCurrentRoadNames(roadNumbers.distinct).map(name => name.roadNumber -> name.roadName).toMap
+  }
+
+  private def nodeRoadNumbers(nodes: Seq[(Node, (Seq[NodePoint], Map[Junction, Seq[JunctionPoint]]))]): Seq[Long] =
+    nodes.flatMap { case (_, (points, junctions)) =>
+      points.map(_.roadPart.roadNumber) ++ junctions.values.toSeq.flatten.map(_.roadPart.roadNumber)
+    }
+
   private def getNodesAndJunctions(zoomLevel: Int, raLinks: Seq[RoadAddressLink])(bbox: String): Map[String, Any] = {
     val boundingRectangle = constructBoundingRectangle(bbox)
 
     zoomLevel match {
       case zoom if zoom >= DrawAll => time(logger, operationName = "nodes with junctions fetch") {
-        val nodes = nodesAndJunctionsService.getNodesWithJunctionByBoundingBox(boundingRectangle, raLinks).toSeq.map(nodeToApi)
-        val nodePointTemplates = nodesAndJunctionsService.getNodePointTemplatesByBoundingBox(boundingRectangle, raLinks).map(nodePointTemplateToApi)
-        val junctionTemplates = nodesAndJunctionsService.getJunctionTemplatesByBoundingBox(boundingRectangle, raLinks).map(junctionTemplatesWithPointsToApi)
+        val nodes = nodesAndJunctionsService.getNodesWithJunctionByBoundingBox(boundingRectangle, raLinks).toSeq
+        val nodePointTemplates = nodesAndJunctionsService.getNodePointTemplatesByBoundingBox(boundingRectangle, raLinks)
+        val junctionTemplates = nodesAndJunctionsService.getJunctionTemplatesByBoundingBox(boundingRectangle, raLinks)
+        val names = getRoadNamesByRoadNumbers(nodeRoadNumbers(nodes) ++ nodePointTemplates.map(_.roadPart.roadNumber) ++
+          junctionTemplates.flatMap { case (junction, points) => junction.roadPart.roadNumber +: points.map(_.roadPart.roadNumber) })
 
-        Map("nodes" -> nodes,
-          "nodePointTemplates" -> nodePointTemplates,
-          "junctionTemplates" -> junctionTemplates)
+        Map("nodes" -> nodes.map(node => nodeToApi(node, names)),
+          "nodePointTemplates" -> nodePointTemplates.map(point => nodePointTemplateToApi(point, names)),
+          "junctionTemplates" -> junctionTemplates.map(junction => junctionTemplatesWithPointsToApi(junction, names)))
       }
       case zoom if zoom >= DrawNodes => time(logger, operationName = "nodes fetch ") {
-        Map("nodes" -> nodesAndJunctionsService.getNodesWithJunctionByBoundingBox(boundingRectangle, raLinks).toSeq.map(nodeToApi))
+        val nodes = nodesAndJunctionsService.getNodesWithJunctionByBoundingBox(boundingRectangle, raLinks).toSeq
+        val names = getRoadNamesByRoadNumbers(nodeRoadNumbers(nodes))
+        Map("nodes" -> nodes.map(node => nodeToApi(node, names)))
       }
       case _ => Map("nodes" -> nodesAndJunctionsService.getNodesByBoundingBox(boundingRectangle).map(simpleNodeToApi))
     }
@@ -1957,10 +1977,11 @@ class ViiteApi(val roadLinkService: RoadLinkService,           val KGVClient: Kg
     )
   }
 
-  def nodePointToApi(nodePoint: NodePoint) : Map[String, Any] = {
+  def nodePointToApi(nodePoint: NodePoint, names: Map[Long, String]) : Map[String, Any] = {
     Map("id" -> nodePoint.id,
       "nodeNumber" -> nodePoint.nodeNumber,
       "roadNumber" -> nodePoint.roadPart.roadNumber,
+      "roadName" -> names.get(nodePoint.roadPart.roadNumber),
       "roadPartNumber" -> nodePoint.roadPart.partNumber,
       "addrM" -> nodePoint.addrM,
       "roadwayNumber" -> nodePoint.roadwayNumber,
@@ -1980,7 +2001,7 @@ class ViiteApi(val roadLinkService: RoadLinkService,           val KGVClient: Kg
     )
   }
 
-  def nodePointTemplateToApi(nodePoint: NodePoint) : Map[String, Any] = {
+  def nodePointTemplateToApi(nodePoint: NodePoint, names: Map[Long, String]) : Map[String, Any] = {
     Map("id" -> nodePoint.id,
       "beforeAfter" -> nodePoint.beforeAfter.value,
       "roadwayPointId" -> nodePoint.roadwayPointId,
@@ -1993,6 +2014,7 @@ class ViiteApi(val roadLinkService: RoadLinkService,           val KGVClient: Kg
       "elyCode" -> ArealRoadMaintainer.getELYOrElinvoimakeskusNumber(nodePoint.roadMaintainer, elyContext = true), // nodePoint.elyCode,
       "roadMaintainer" -> ArealRoadMaintainer.getELYOrElinvoimakeskusNumber(nodePoint.roadMaintainer, elyContext = false), // nodePoint.roadMaintainer.number,
       "roadNumber" -> nodePoint.roadPart.roadNumber,
+      "roadName" -> names.get(nodePoint.roadPart.roadNumber),
       "roadPartNumber" -> nodePoint.roadPart.partNumber,
       "track" -> nodePoint.track,
       "roadStartDate" -> nodePoint.roadStartDate.map(d => formatToString(d.toString)),
@@ -2002,12 +2024,13 @@ class ViiteApi(val roadLinkService: RoadLinkService,           val KGVClient: Kg
     )
   }
 
-  def junctionTemplateToApi(junctionTemplate: JunctionTemplate) : Map[String, Any] = {
+  def junctionTemplateToApi(junctionTemplate: JunctionTemplate, names: Map[Long, String]) : Map[String, Any] = {
     Map(
       "id" -> junctionTemplate.id,
       "junctionNumber" -> null,
       "startDate" -> formatToString(junctionTemplate.startDate.toString),
       "roadNumber" -> junctionTemplate.roadPart.roadNumber,
+      "roadName" -> names.get(junctionTemplate.roadPart.roadNumber),
       "roadPartNumber" -> junctionTemplate.roadPart.partNumber,
       "track" -> junctionTemplate.track,
       "addrM" -> junctionTemplate.addrM,
@@ -2016,12 +2039,12 @@ class ViiteApi(val roadLinkService: RoadLinkService,           val KGVClient: Kg
     )
   }
 
-  def junctionTemplatesWithPointsToApi(junctionPointTemplate: (JunctionTemplate, Seq[JunctionPoint])) : Map[String, Any] = {
-    junctionTemplateToApi(junctionPointTemplate._1) ++
-      Map("junctionPoints" -> junctionPointTemplate._2.map(junctionPointsToApi))
+  def junctionTemplatesWithPointsToApi(junctionPointTemplate: (JunctionTemplate, Seq[JunctionPoint]), names: Map[Long, String]) : Map[String, Any] = {
+    junctionTemplateToApi(junctionPointTemplate._1, names) ++
+      Map("junctionPoints" -> junctionPointTemplate._2.map(point => junctionPointsToApi(point, names)))
   }
 
-  def junctionPointsToApi(junctionPoint: JunctionPoint) : Map[String, Any] = {
+  def junctionPointsToApi(junctionPoint: JunctionPoint, names: Map[Long, String]) : Map[String, Any] = {
     Map("id" -> junctionPoint.id,
       "junctionId" -> junctionPoint.junctionId,
       "beforeAfter" -> junctionPoint.beforeAfter.value,
@@ -2034,6 +2057,7 @@ class ViiteApi(val roadLinkService: RoadLinkService,           val KGVClient: Kg
       "roadwayNumber" -> junctionPoint.roadwayNumber,
       "addrM" -> junctionPoint.addrM,
       "roadNumber" -> junctionPoint.roadPart.roadNumber,
+      "roadName" -> names.get(junctionPoint.roadPart.roadNumber),
       "roadPartNumber" -> junctionPoint.roadPart.partNumber,
       "track" -> junctionPoint.track,
       "coordinates" -> Map(
@@ -2042,7 +2066,7 @@ class ViiteApi(val roadLinkService: RoadLinkService,           val KGVClient: Kg
     )
   }
 
-  def junctionToApi(junction: (Junction, Seq[JunctionPoint])): Map[String, Any] = {
+  def junctionToApi(junction: (Junction, Seq[JunctionPoint]), names: Map[Long, String]): Map[String, Any] = {
     Map("id" -> junction._1.id,
       "junctionNumber" -> junction._1.junctionNumber.orNull,
       "nodeNumber" -> junction._1.nodeNumber,
@@ -2052,16 +2076,17 @@ class ViiteApi(val roadLinkService: RoadLinkService,           val KGVClient: Kg
       "validTo" -> (if (junction._1.validTo.isDefined) junction._1.validTo.get.toString else null),
       "createdBy" -> junction._1.createdBy,
       "createdTime" -> junction._1.createdTime,
-      "junctionPoints" -> junction._2.map(junctionPointToApi)
+      "junctionPoints" -> junction._2.map(point => junctionPointToApi(point, names))
     )
   }
 
-  def junctionPointToApi(junctionPoint: JunctionPoint) : Map[String, Any] = {
+  def junctionPointToApi(junctionPoint: JunctionPoint, names: Map[Long, String]) : Map[String, Any] = {
     Map("id" -> junctionPoint.id,
       "junctionId" -> junctionPoint.junctionId,
       "roadwayNumber" -> junctionPoint.roadwayNumber,
       "roadwayPointId" -> junctionPoint.roadwayPointId,
       "roadNumber" -> junctionPoint.roadPart.roadNumber,
+      "roadName" -> names.get(junctionPoint.roadPart.roadNumber),
       "roadPartNumber" -> junctionPoint.roadPart.partNumber,
       "track" -> junctionPoint.track.value,
       "addrM" -> junctionPoint.addrM,
@@ -2072,9 +2097,10 @@ class ViiteApi(val roadLinkService: RoadLinkService,           val KGVClient: Kg
     )
   }
 
-  def nodeToApi(node: (Node, (Seq[NodePoint], Map[Junction, Seq[JunctionPoint]]))) : Map[String, Any] = {
+  def nodeToApi(node: (Node, (Seq[NodePoint], Map[Junction, Seq[JunctionPoint]])), names: Map[Long, String]) : Map[String, Any] = {
     simpleNodeToApi(node._1) ++
-      Map("nodePoints" -> node._2._1.map(nodePointToApi)) ++ Map("junctions" -> node._2._2.map(junctionToApi))
+      Map("nodePoints" -> node._2._1.map(point => nodePointToApi(point, names))) ++
+      Map("junctions" -> node._2._2.toSeq.map(junction => junctionToApi(junction, names)))
   }
 
   def roadNameToApi(roadName: RoadName): Map[String, Any] = {

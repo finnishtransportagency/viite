@@ -3,6 +3,7 @@ import { button } from '@components/button/Button.js';
 import { showToast } from '@components/toast/Toast.js';
 import { setNodeMenuState } from '@node-menu/NodeMenu.js';
 import { setNodeLayerCreateMode, setNodeLayerAttachMode } from '@view/map/layers/NodeLayer.js';
+import { renderRoadNumber } from '@node-menu/RoadNameTooltip.js';
 
 let nodeCreateMode = false;
 let nodeAttachMode = false;
@@ -84,6 +85,7 @@ export function NodeDataMenu(selectedNodesAndJunctions) {
 			return [{
 				id: junction.id,
 				roadNumber: junction.roadNumber,
+				roadName: junction.roadName,
 				track: junction.track,
 				roadPartNumber: junction.roadPartNumber,
 				addr: junction.addrM,
@@ -132,7 +134,7 @@ export function NodeDataMenu(selectedNodesAndJunctions) {
 				id: item.id,
 				className: 'junction-template-static-row',
 				cells: [
-					item.roadNumber,
+					renderRoadNumber(item.roadNumber, item.roadName),
 					item.track,
 					item.roadPartNumber,
 					item.addr,
@@ -160,7 +162,7 @@ export function NodeDataMenu(selectedNodesAndJunctions) {
 				id: item.id,
 				className: 'node-point-template-static-row',
 				cells: [
-					item.roadNumber,
+					renderRoadNumber(item.roadNumber, item.roadName),
 					item.roadPartNumber,
 					item.addr,
 					item.beforeAfter,
