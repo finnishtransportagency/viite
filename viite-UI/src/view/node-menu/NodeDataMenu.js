@@ -12,14 +12,12 @@ export function isNodeAttachModeEnabled() {
 	return nodeAttachMode;
 }
 
-export function setNodeAttachModeEnabled(enabled) {
-	const nextValue = Boolean(enabled);
-	if (nextValue) setNodeCreateModeEnabled(false);
-	if (nodeAttachMode === nextValue) return nodeAttachMode;
+export function toggleNodeAttachMode(enabled) {
+	if (nodeAttachMode === enabled) return nodeAttachMode;
 
-	nodeAttachMode = nextValue;
+	nodeAttachMode = enabled;
 	$('#attachToMapNode').toggleClass('active', nodeAttachMode);
-	setNodeLayerAttachMode(nextValue);
+	setNodeLayerAttachMode(enabled);
 	return nodeAttachMode;
 }
 
@@ -28,14 +26,12 @@ export function isNodeCreateModeEnabled() {
 }
 
 // Allows user to create a new node when clicking on map
-export function setNodeCreateModeEnabled(enabled) {
-	const nextValue = Boolean(enabled);
-	if (nextValue) setNodeAttachModeEnabled(false);
-	if (nodeCreateMode === nextValue) return nodeCreateMode;
+export function toggleNodeCreateMode(enabled) {
+	if (nodeCreateMode === enabled) return nodeCreateMode;
 
-	nodeCreateMode = nextValue;
+	nodeCreateMode = enabled;
 	$('#attachToNewNode').toggleClass('active', nodeCreateMode);
-	setNodeLayerCreateMode(nextValue);
+	setNodeLayerCreateMode(enabled);
 	return nodeCreateMode;
 }
 
@@ -200,13 +196,13 @@ export function NodeDataMenu(selectedNodesAndJunctions) {
             id: 'attachToMapNode',
             label: 'Valitse kartalta solmu, johon haluat liittää aihiot',
             className: 'btn-primary btn-block' + attachToMapNodeClass,
-            onClick: () => { setNodeAttachModeEnabled(!nodeAttachMode); }
+            onClick: () => { toggleNodeAttachMode(!nodeAttachMode); }
           })}
           ${button({ 
             id: 'attachToNewNode',
             label: 'Luo uusi solmu, johon haluat liittää aihiot',
             className: 'btn-primary btn-block' + attachToNewNodeClass,
-            onClick: () => { setNodeCreateModeEnabled(!nodeCreateMode); } // Toggle node creation mode
+            onClick: () => { toggleNodeCreateMode(!nodeCreateMode); } // Toggle node creation mode
           })}
           <div class="node-template-actions-split-row">
             ${button({ id: 'btn-edit-node-save', label: 'Tallenna', className: 'btn-primary btn-edit-node-save btn-block', disabled: true, onClick: onSaveTemplates })}

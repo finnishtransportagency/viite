@@ -23,9 +23,9 @@ import { getSessionUserRoles } from '@model/ApplicationModel.js';
 import { setNodeMenuState } from '@node-menu/NodeMenu.js';
 import {
 	isNodeCreateModeEnabled,
-	setNodeCreateModeEnabled,
+	toggleNodeCreateMode,
 	isNodeAttachModeEnabled,
-	setNodeAttachModeEnabled
+	toggleNodeAttachMode
 } from '@node-menu/NodeDataMenu.js';
 
 let _instance = null;
@@ -42,8 +42,8 @@ export function onJunctionDetach(junction) { if (!_.isUndefined(junction)) _inst
 export function onJunctionAttach(junction) { if (!_.isUndefined(junction)) _instance.toggleJunctionToTemplate(junction); }
 export function onNodePointDetach(nodePoint) { if (!_.isUndefined(nodePoint)) _instance.toggleNodePointToTemplate(nodePoint, true); }
 export function onNodePointAttach(nodePoint) { if (!_.isUndefined(nodePoint)) _instance.toggleNodePointToTemplate(nodePoint); }
-export function setNodeLayerCreateMode(enabled) { if (_instance) _instance.setNodeCreateModeEnabled(enabled); }
-export function setNodeLayerAttachMode(enabled) { if (_instance) _instance.setNodeAttachModeEnabled(enabled); }
+export function setNodeLayerCreateMode(enabled) { if (_instance) _instance.toggleNodeCreateMode(enabled); }
+export function setNodeLayerAttachMode(enabled) { if (_instance) _instance.toggleNodeAttachMode(enabled); }
 
 export function initNodeLayer(map, roadLayer, selectedNodesAndJunctions, nodeCollection, roadCollection) {
 
@@ -244,8 +244,8 @@ export function initNodeLayer(map, roadLayer, selectedNodesAndJunctions, nodeCol
 		selectedNodesAndJunctions.openNode(node, templates);
 		highlightNode(selectedNodesAndJunctions.getCurrentNode());
 		selectedNodeStartingCoordinates = node.coordinates;
-		setNodeAttachModeEnabled(false);
-		setTimeout(() => { setNodeCreateModeEnabled(false); }, 10);
+		toggleNodeAttachMode(false);
+		toggleNodeCreateMode(false);
 	}
 
 	function createNewNodeMarker(coords) {
@@ -775,8 +775,6 @@ export function initNodeLayer(map, roadLayer, selectedNodesAndJunctions, nodeCol
   });
 	
 	function hideLayer() {
-		setNodeAttachModeEnabled(false);
-		setNodeCreateModeEnabled(false);
 		clearLayers(layers);
 		toggleLayersVisibility(layers, false);
 	}
@@ -788,8 +786,8 @@ export function initNodeLayer(map, roadLayer, selectedNodesAndJunctions, nodeCol
 
 	_instance = {
 		hide: hideLayer,
-		setNodeCreateModeEnabled: applyNodeCreateMode,
-		setNodeAttachModeEnabled: applyNodeAttachMode,
+		toggleNodeCreateMode: applyNodeCreateMode,
+		toggleNodeAttachMode: applyNodeAttachMode,
 		fetchNodesAndJunctions,
 		fetchAndApplyNodesAndJunctions,
 		addNodesToMap: renderNodesToMap,
