@@ -15,6 +15,7 @@ import { selectLayer } from '@model/ApplicationModel.js';
 import { fetchProjectLinks, clearOnProjectClose as clearProjectLinkLayer, setProjectLinkDiscardChanges } from '@view/map/layers/ProjectLinkLayer.js';
 import { clearLinkPropertyLayer } from '@view/map/layers/LinkPropertyLayer.js';
 import { getNavigation } from '@router.js';
+import { highlightProject } from '@view/map/layers/LinkPropertyLayer.js';
 
 const States = {
 	CONFIGURATION:   'CONFIGURATION',
@@ -462,6 +463,7 @@ export function ProjectMenu(containerSelector, options = {}) {
 		project.data = result.project;
 		project.isNew = false;
 		syncRoadAddressingState({ hasFormedLinks: undefined });
+    highlightProject(project.data.id);
 
 		if (options.projectCollection) {
 			options.projectCollection.setAndWriteProjectErrorsToUser(result.projectErrors || []);
@@ -472,8 +474,6 @@ export function ProjectMenu(containerSelector, options = {}) {
 		}
 
 		updateUI(States.CONFIGURATION, project.data, false);
-
-		options.roadCollection.setPendingHighlight(project.data.id);
 
 		if (!_.isUndefined(project.data)) {
 			getNavigation().navigateToSelectedProject(result.linkId, project.data);

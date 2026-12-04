@@ -9,8 +9,7 @@
  */
 import { ViiteEnumerations } from '@utils/ViiteEnumerations.js';
 import { zoomlevels } from '@utils/ZoomLevels.js';
-import { redrawLinkPropertyLayer, highlightProject, highlightReservedRoads } from '@view/map/layers/LinkPropertyLayer.js';
-import { enableCloseBtn } from '@view/project-menu/project-details/ProjectDetailsForm.js';
+import { redrawLinkPropertyLayer, highlightReservedRoads } from '@view/map/layers/LinkPropertyLayer.js';
 import { getNodesAndJunctions, getProjectLinks, getRoadLinks, getRoadLinksOfWholeRoadPart } from '@utils/BackendUtils.js';
 
 const RoadLinkModel = function (data) {
@@ -29,11 +28,6 @@ export function RoadCollection() {
 	const LinkSource = ViiteEnumerations.LinkGeomSource;
 	let clickedLinearLocationId = 0;
 	let selectedRoadLinkModels = [];
-	let pendingProjectHighlightId;
-
-	function setPendingHighlight(projectId) {
-		pendingProjectHighlightId = projectId;
-	}
 
 	const roadLinks = function () {
 		return _.flatten(roadLinkGroups);
@@ -134,12 +128,8 @@ export function RoadCollection() {
 
 		setRoadLinkGroups(nonHistoryConstructionRoadLinkGroups);
 		redrawLinkPropertyLayer();
-		enableCloseBtn();
 
-		if (!_.isUndefined(pendingProjectHighlightId)) {
-			highlightProject(pendingProjectHighlightId);
-			pendingProjectHighlightId = undefined;
-		}
+
 	};
 
 	const groupDataSourceFilter = function (group, dataSource) {
@@ -263,6 +253,5 @@ export function RoadCollection() {
 		setSelectedRoadLinkModels: setSelectedRoadLinkModels,
 		reset: reset,
 		findReservedProjectLinks: findReservedProjectLinks,
-		setPendingHighlight: setPendingHighlight
 	};
 }

@@ -18,12 +18,6 @@ import { fetchProjectLinks, openRoadAddressProject } from '@view/map/layers/Proj
 import { refreshMap } from '@view/map/MapView.js';
 import { zoomlevels } from '@utils/ZoomLevels.js';
 
-export function enableCloseBtn() {
-	$('#saveAndCancelDialogue, #cancelEdit, .menu-close-btn')
-		.prop('disabled', false)
-		.attr('title', '');
-}
-
 export function ProjectDetailsForm(callbacks = {}) {
 	let startDatePicker = null;
 	const projectCollection = callbacks.projectCollection;
@@ -192,7 +186,7 @@ export function ProjectDetailsForm(callbacks = {}) {
 			: button({ id: 'saveProject', label: 'Tallenna', className: 'save btn-primary btn-save action-button', disabled: isSaveDisabled, onClick: () => handleActionButtonClick(project) });
       
 		const cancelButton = (isNewProject || !isEditMode)
-			? button({ id: 'saveAndCancelDialogue', label: 'Poistu', className: 'cancel btn-cancel', disabled: true, onClick: () => {} })
+			? button({ id: 'saveAndCancelDialogue', label: 'Poistu', className: 'cancel btn-cancel', onClick: () => {} })
 			: button({ id: 'cancelEdit', label: 'Peruuta', className: 'cancel btn-cancel', disabled: true, onClick: () => {} });
       
 		return `
@@ -307,17 +301,8 @@ export function ProjectDetailsForm(callbacks = {}) {
 		}
 	};
 
-	const updateCancelButtonState = function () {
-		const tooltipText = 'Odota kartan päivittymistä.';
-
-		$('#saveAndCancelDialogue, #cancelEdit, .menu-close-btn')
-			.prop('disabled', true)
-			.attr('title', tooltipText);
-	};
-
 	// Handles clicks on the 'generalNext'/'saveProject' action button (bound via button()'s onClick).
 	const handleActionButtonClick = function (projectData) {
-		enableCloseBtn();
 
 		const ProjectStatus = ViiteEnumerations.ProjectStatus;
 		const isProjectPublished = Boolean(
@@ -424,7 +409,6 @@ export function ProjectDetailsForm(callbacks = {}) {
 	const bindEvents = function (project, projCollection, currentProject) {
 		const projectData = project || { name: '', startDate: '', additionalInfo: '', id: null };
 		markAsSaved();
-		updateCancelButtonState();
 		// Disable form inputs if project is not editable (status codes other than 0 or 1)
 		const isNewProject = projectData.name === '';
 		if (!isNewProject && !isProjectEditable(projectData)) {
