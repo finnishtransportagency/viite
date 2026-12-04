@@ -65,15 +65,23 @@ export function MultiColumnDropdown(options) {
   let onChange = options.onChange;
 
   let selectedValues = new Set();
-  Object.keys(data).forEach(function (key) {
-    data[key].items.forEach(function (item) {
-      if (item.selected) selectedValues.add(String(item.value));
+
+  Object.keys(data).forEach(function(key) {
+    data[key].items.forEach(function(item) {
+      if (item.selected) {
+        selectedValues.add(String(item.value));
+      }
     });
   });
 
   function render() {
+    const selectedColumn = getSelectedColumn();
+
     const columns = Object.keys(data).map(function(key) {
       const column = data[key];
+      const isDisabled = selectedColumn !== null &&
+        String(key) !== String(selectedColumn);
+
       const title = column.columnTitle
         ? `<div class="modern-column-title">${column.columnTitle}</div>`
         : '';
@@ -85,6 +93,7 @@ export function MultiColumnDropdown(options) {
           <div
             class="modern-item${selected ? ' selected' : ''}"
             data-value="${item.value}"
+            data-column="${key}"
           >
             <input
               type="checkbox"
@@ -97,7 +106,7 @@ export function MultiColumnDropdown(options) {
       }).join('');
 
       return `
-        <div class="modern-column">
+        <div class="modern-column${isDisabled ? ' disabled' : ''}">
           ${title}
           ${items}
         </div>
@@ -114,7 +123,9 @@ export function MultiColumnDropdown(options) {
       >
         <button type="button" class="modern-button">
           <span class="modern-label">${getLabel()}</span>
-          ${hasSelection && showClearButton ? '<span class="modern-clear" title="Tyhjennä valinta">&times;</span>' : ''}
+          ${hasSelection && showClearButton
+            ? '<span class="modern-clear" title="Tyhjennä valinta">&times;</span>'
+            : ''}
           <img src="images/chevron-down.svg" class="chevron" alt="">
         </button>
 
@@ -143,6 +154,24 @@ export function MultiColumnDropdown(options) {
       : placeholder;
   }
 
+  function getSelectedColumn() {
+    const selectedColumns = [];
+
+    Object.keys(data).forEach(function(key) {
+      const hasSelection = data[key].items.some(function(item) {
+        return selectedValues.has(String(item.value));
+      });
+
+      if (hasSelection) {
+        selectedColumns.push(key);
+      }
+    });
+
+    return selectedColumns.length > 0
+      ? selectedColumns[0]
+      : null;
+  }
+
   function setSelected(value, selected) {
     if (selected) {
       selectedValues.add(String(value));
@@ -161,76 +190,120 @@ export function MultiColumnDropdown(options) {
         return String(value);
       })
     );
+
+    refresh();
   }
 
   function clear() {
     selectedValues.clear();
+    refresh();
   }
 
   function setOnChange(fn) {
     onChange = fn;
   }
 
-  // Bound once via document-level delegation, so it keeps working even though the markup
-  // returned by render() is (re)inserted into the DOM after this constructor runs.
+  function refresh() {
+    const $current = $(`#${id}`);
+
+    if (!$current.length) return;
+
+    const wasOpen = !$current.find('.modern-dropdown').hasClass('hidden');
+    const $new = $(render());
+
+    if (wasOpen) {
+      $new.find('.modern-dropdown').removeClass('hidden');
+      $new.find('.modern-button').addClass('open');
+    }
+
+    $current.replaceWith($new);
+  }
+
+  // Bound once via document-level delegation.
   function bindEvents() {
     const ns = `.multiColumnDropdown-${id}`;
 
-    $(document).off(`click${ns}-button`).on(`click${ns}-button`, `#${id} .modern-button`, function (e) {
-      e.stopPropagation();
-      $(`#${id} .modern-dropdown`).toggleClass('hidden');
-      $(this).toggleClass('open');
-    });
+    // Open / close dropdown
+    $(document)
+      .off(`click${ns}-button`)
+      .on(`click${ns}-button`, `#${id} .modern-button`, function(e) {
+        e.stopPropagation();
 
-    $(document).off(`click${ns}-item`).on(`click${ns}-item`, `#${id} .modern-item`, function (e) {
-      e.stopPropagation();
-      const value = $(this).attr('data-value');
-      const isSelected = selectedValues.has(value);
+        $(`#${id} .modern-dropdown`).toggleClass('hidden');
+        $(this).toggleClass('open');
+      });
 
-      if (multiple) {
-        setSelected(value, !isSelected);
-      } else {
-        setValue([value]);
-      }
+    // Handle item selection
+    $(document)
+      .off(`click${ns}-item`)
+      .on(`click${ns}-item`, `#${id} .modern-item`, function(e) {
+        e.stopPropagation();
 
-      const wasOpen = !$(`#${id} .modern-dropdown`).hasClass('hidden');
-      const $new = $(render());
-      if (wasOpen) {
-        $new.find('.modern-dropdown').removeClass('hidden');
-        $new.find('.modern-button').addClass('open');
-      }
-      $(`#${id}`).replaceWith($new);
+        // Prevent selecting items from disabled columns
+        if ($(this).closest('.modern-column').hasClass('disabled')) {
+          return;
+        }
 
-      if (!multiple) {
+        const value = $(this).attr('data-value');
+        const isSelected = selectedValues.has(value);
+
+        if (multiple) {
+          setSelected(value, !isSelected);
+        } else {
+          setValue([value]);
+        }
+
+        const wasOpen = !$(`#${id} .modern-dropdown`).hasClass('hidden');
+        const $new = $(render());
+
+        if (wasOpen) {
+          $new.find('.modern-dropdown').removeClass('hidden');
+          $new.find('.modern-button').addClass('open');
+        }
+
+        $(`#${id}`).replaceWith($new);
+
+        if (!multiple) {
+          $(`#${id} .modern-dropdown`).addClass('hidden');
+          $(`#${id} .modern-button`).removeClass('open');
+        }
+
+        if (onChange) {
+          onChange(getValue());
+        }
+      });
+
+    // Clear selection
+    $(document)
+      .off(`click${ns}-clear`)
+      .on(`click${ns}-clear`, `#${id} .modern-clear`, function(e) {
+        e.stopPropagation();
+
+        clear();
+
+        if (onChange) {
+          onChange(getValue());
+        }
+      });
+
+    // Close when clicking outside
+    $(document)
+      .off(`click${ns}-outside`)
+      .on(`click${ns}-outside`, function() {
         $(`#${id} .modern-dropdown`).addClass('hidden');
         $(`#${id} .modern-button`).removeClass('open');
-      }
-      if (onChange) onChange(getValue());
-    });
-
-    $(document).off(`click${ns}-clear`).on(`click${ns}-clear`, `#${id} .modern-clear`, function (e) {
-      e.stopPropagation();
-      clear();
-      $(`#${id}`).replaceWith($(render()));
-      if (onChange) onChange(getValue());
-    });
-
-    $(document).off(`click${ns}-outside`).on(`click${ns}-outside`, function () {
-      $(`#${id} .modern-dropdown`).addClass('hidden');
-      $(`#${id} .modern-button`).removeClass('open');
-    });
+      });
   }
 
-  // The dropdown's markup is re-inserted elsewhere (modals, forms) after construction, and
-  // detached again when that container closes. Once its node is no longer in the document,
-  // treat it as "gone" and drop the selection so re-opening the same form starts empty.
+  // Clear selection when the component is detached from the document.
   function observeDetachment() {
     if (typeof MutationObserver === 'undefined') return;
 
     let wasAttached = Boolean(document.getElementById(id));
 
-    const observer = new MutationObserver(function () {
+    const observer = new MutationObserver(function() {
       const isAttached = Boolean(document.getElementById(id));
+
       if (isAttached) {
         wasAttached = true;
         return;
@@ -238,10 +311,17 @@ export function MultiColumnDropdown(options) {
 
       if (wasAttached && selectedValues.size > 0) {
         clear();
-        if (onChange) onChange(getValue());
+
+        if (onChange) {
+          onChange(getValue());
+        }
       }
     });
-    observer.observe(document.body, { childList: true, subtree: true });
+
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true
+    });
   }
 
   bindEvents();
@@ -256,4 +336,3 @@ export function MultiColumnDropdown(options) {
     setOnChange: setOnChange
   };
 }
-
