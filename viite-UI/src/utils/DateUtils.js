@@ -16,8 +16,8 @@ if (!momentLib) {
 	throw new Error('Moment is required for date utilities.');
 }
 
-const FINNISH_DATE_FORMAT = 'D.M.YYYY';
-dateutil.FINNISH_DATE_FORMAT = FINNISH_DATE_FORMAT;
+const FINNISH_DATE_FORMATS = ['D.M.YYYY', 'DD.MM.YYYY'];
+dateutil.FINNISH_DATE_FORMATS = FINNISH_DATE_FORMATS;
 const FINNISH_HINT_TEXT = 'pp.kk.vvvv';
 const FINNISH_PIKADAY_I18N = {
 	previousMonth: 'edellinen kuukausi',
@@ -28,7 +28,7 @@ const FINNISH_PIKADAY_I18N = {
 };
 
 dateutil.dateObjectToFinnishString = function (dateObject) {
-	return momentLib(dateObject).format(FINNISH_DATE_FORMAT);
+	return momentLib(dateObject).format(FINNISH_DATE_FORMATS[0]);
 };
 
 
@@ -45,7 +45,7 @@ dateutil.addFinnishDatePicker = function (element, additionalOptions) {
 function addPicker(jqueryElement, additionalOptions) {
 	const basicOptions = {
 		field: jqueryElement.get(0),
-		format: FINNISH_DATE_FORMAT,
+		format: FINNISH_DATE_FORMATS[0],
 		firstDay: 1,
 		yearRange: [1900, 2050],
 		i18n: FINNISH_PIKADAY_I18N
@@ -100,7 +100,7 @@ dateutil.parseDateToString = function (date) {
    *  Convert string (dd.mm.yyyy) to Date
    */
 dateutil.parseDate = function (str) {
-	const parsed = momentLib(str, FINNISH_DATE_FORMAT, true);
+	const parsed = momentLib(str, FINNISH_DATE_FORMATS, true);
 	return parsed.isValid() ? parsed.toDate() : null;
 };
 

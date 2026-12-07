@@ -40,17 +40,25 @@ export function DatePicker(options) {
 	let picker = null;
 	let $inputRef = null; // Reference to the input element for value manipulation to avoid targetting other date pickers if multiple instances are used on the same page
 
-	// Build minDate/maxDate options from config using the provided moment instance
-	const buildDateRange = function (momentLib) {
-		const opts = {};
-		if (config.minDate) {
-			opts.minDate = momentLib(config.minDate, dateutil.FINNISH_DATE_FORMAT).toDate();
-		}
-		if (config.maxDate) {
-			opts.maxDate = momentLib(config.maxDate, dateutil.FINNISH_DATE_FORMAT).toDate();
-		}
-		return opts;
-	};
+  const parseFinnishDate = function (value) {
+      if (!value) return null;
+      return dateutil.parseDate(value);
+  };
+
+	// Build minDate/maxDate options from config
+  const buildDateRange = function () {
+      const opts = {};
+
+      if (config.minDate) {
+          opts.minDate = parseFinnishDate(config.minDate);
+      }
+
+      if (config.maxDate) {
+          opts.maxDate = parseFinnishDate(config.maxDate);
+      }
+
+      return opts;
+  };
 
 	// Attach input/change event listeners to an element
 	const bindChangeEvents = function ($el) {
@@ -133,7 +141,7 @@ export function DatePicker(options) {
 
 		const pickerOptions = Object.assign({
 			field: $input.get(0),
-			format: dateutil.FINNISH_DATE_FORMAT,
+			format: dateutil.FINNISH_DATE_FORMATS[0],
 			formatStrict: config.editableDateInput,
 			firstDay: 1,
 			yearRange: [1900, 2050],
@@ -144,11 +152,11 @@ export function DatePicker(options) {
 				weekdays: ['sunnuntai', 'maanantai', 'tiistai', 'keskiviikko', 'torstai', 'perjantai', 'lauantai'],
 				weekdaysShort: ['Su', 'Ma', 'Ti', 'Ke', 'To', 'Pe', 'La']
 			}
-		}, buildDateRange(momentLib));
+		}, buildDateRange());
 
-		if (config.defaultDate && config.setDefaultDate) {
-			pickerOptions.defaultDate = momentLib(config.defaultDate, dateutil.FINNISH_DATE_FORMAT).toDate();
-		}
+    if (config.defaultDate && config.setDefaultDate) {
+        pickerOptions.defaultDate = parseFinnishDate(config.defaultDate);
+    }
 
 		picker = new PikadayCtor(pickerOptions);
 
@@ -163,11 +171,18 @@ export function DatePicker(options) {
 		$inputRef = $element;
 		bindEditableDateInput($element);
       
-		const pickerOptions = Object.assign(
-			config.defaultDate ? { defaultDate: config.defaultDate, setDefaultDate: config.setDefaultDate } : {},
-			buildDateRange(momentLib),
-			config.editableDateInput ? { formatStrict: true } : {}
-		);
+  const defaultDate = config.defaultDate
+      ? dateutil.parseDate(config.defaultDate)
+      : null;
+
+  const pickerOptions = Object.assign(
+      defaultDate ? {
+          defaultDate,
+          setDefaultDate: config.setDefaultDate
+      } : {},
+      buildDateRange(),
+      config.editableDateInput ? { formatStrict: true } : {}
+  );
       
 		picker = dateutil.addFinnishDatePicker($element, pickerOptions);
 
@@ -190,18 +205,17 @@ export function DatePicker(options) {
 		return $inputRef && $inputRef.length ? $inputRef.val() : '';
 	};
 
-	const setValue = function (value) {
-		if ($inputRef && $inputRef.length) {
-			const momentLib = window.moment;
-			$inputRef.val(value);
-			if (picker && value) {
-				const date = momentLib(value, dateutil.FINNISH_DATE_FORMAT);
-				if (date.isValid()) {
-					picker.setDate(date.toDate());
-				}
-			}
-		}
-	};
+  const setValue = function (value) {
+    if ($inputRef && $inputRef.length) {
+      $inputRef.val(value);
+
+      const date = parseFinnishDate(value);
+
+      if (picker && date) {
+          picker.setDate(date);
+      }
+    }
+  };
 
 	const setDisabled = function (disabled) {
 		if ($inputRef && $inputRef.length) {

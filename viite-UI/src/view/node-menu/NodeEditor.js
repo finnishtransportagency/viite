@@ -514,7 +514,7 @@ export function NodeEditor(
 
 		picker = new DatePicker({
 			id: 'nodeStartDate',
-			minDate: currentNode.startDate || moment('1.1.1900', dateutil.FINNISH_DATE_FORMAT).toDate(),
+			minDate: currentNode.startDate || moment('1.1.1900', dateutil.FINNISH_DATE_FORMATS[0]).toDate(),
 			onChange: (value) => selectedNodesAndJunctions.setStartDate(value)
 		});
 		picker.addToElement($container.find('#nodeStartDate'));
