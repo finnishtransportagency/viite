@@ -41,11 +41,17 @@ export function LinkInfo(selectedLinkProperty) {
               ${renderGeometryLength(props, links, isSingle)}`;
 	}
 
-	function renderMunicipality(links) {
-		const firstMuni = _.get(links, '[0].municipalityName');
-		const allSame = _.every(links, l => l.municipalityName === firstMuni);
-		return (allSame && firstMuni) ? `<div class="form-group-metadata">Kunta: ${withFallback(firstMuni)}</div>` : '';
-	}
+  function renderMunicipality(links) {
+    const municipalities = _.uniq(
+      links
+        .map(l => l.municipalityName?.trim())
+        .filter(Boolean)
+    );
+
+    return municipalities.length
+      ? `<div class="form-group-metadata">Kunta: ${municipalities.map(withFallback).join(', ')}</div>`
+      : '';
+  }
 
 	function renderLinkId(props, isSingle) {
 		return isSingle ? `<div class="form-group-metadata">Linkin ID: ${withFallback(props.linkId)}</div>` : '';
