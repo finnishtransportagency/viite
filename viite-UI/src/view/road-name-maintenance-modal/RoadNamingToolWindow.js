@@ -12,7 +12,7 @@ export function RoadNamingToolWindow(roadNameCollection) {
 
 	// Generate the base HTML content for the naming tool
 	const createNamingToolContent = () => {
-		const searchButton = button({ id: 'executeRoadSearch', label: 'Hae', className: 'btn-primary', onClick: searchForRoadNames });
+		const searchButton = button({ id: 'executeRoadSearch', label: 'Hae', className: 'btn-primary text-center', onClick: searchForRoadNames });
 		return $(`
         <div id="name-search-window" class="form-horizontal naming-list">
           <div class="name-tool-content-new">
