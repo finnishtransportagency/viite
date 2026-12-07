@@ -114,6 +114,29 @@ return `<div>${selector.render()}</div>`;
       `;
     }
 
+    function updateColumnDisabledStates(dropdown) {
+      if (!config.multiSelect) return;
+
+      const selectedKeys = config.selectedItemKeys || [];
+
+      // Find columns that contain at least one selected value
+      const selectedColumns = new Set(
+        selectedKeys.map(key => key.split(':')[0])
+      );
+
+      const activeColumn = selectedColumns.size > 0
+        ? [...selectedColumns][0]
+        : null;
+
+        // Disable columns that are not the active column when multiSelect is enabled
+      dropdown.querySelectorAll('.modern-column').forEach((column, index) => {
+        const isDisabled = activeColumn !== null &&
+          String(index) !== activeColumn;
+
+        column.classList.toggle('disabled', isDisabled);
+      });
+    }
+
     function createDropdown() {
       const columns = Object.keys(config.data).map(Number).sort();
       let html = `<div id="${config.id}-dropdown" class="modern-dropdown hidden"><div class="modern-columns">`;
@@ -211,6 +234,9 @@ return `<div>${selector.render()}</div>`;
       const isSelected = config.selectedItemKeys.includes(selectionKey);
       itemEl.classList.toggle('selected', isSelected);
       itemEl.querySelector('.modern-checkbox').checked = isSelected;
+
+      updateColumnDisabledStates(dropdown);
+
       label.textContent = Array.from(dropdown.querySelectorAll('.modern-item.selected'))
         .map(item => item.querySelector('.modern-item-label').textContent)
         .join(', ') || config.placeholder;
@@ -248,6 +274,10 @@ return `<div>${selector.render()}</div>`;
     }
 
     function handleItemClick(e, itemEl, dropdown, button, label) {
+      if (itemEl.closest('.modern-column').classList.contains('disabled')) {
+        return;
+      }
+      
       const itemId = itemEl.getAttribute('data-id');
       const columnIndex = itemEl.getAttribute('data-column');
       const itemValue = itemEl.getAttribute('data-value');
@@ -342,6 +372,8 @@ return `<div>${selector.render()}</div>`;
       config.value = config.multiSelect ? [] : null;
       config.values = [];
       config.selectedItemKeys = [];
+      config.disabled = false;
+      config.activeColumn = null;
 
       const el = document.getElementById(config.id);
       if (!el) return;
@@ -350,18 +382,27 @@ return `<div>${selector.render()}</div>`;
       if (label) label.textContent = config.placeholder;
 
       const button = el.querySelector('.modern-button');
-      if (button) button.classList.remove('open');
+      if (button) {
+          button.classList.remove('open');
+      }
 
       const dropdown = el.querySelector('.modern-dropdown');
       if (dropdown) {
-        dropdown.classList.add('hidden');
-        dropdown.querySelectorAll('.modern-item').forEach(item => {
-          item.classList.remove('selected');
-          const checkbox = item.querySelector('.modern-checkbox');
-          if (checkbox) checkbox.checked = false;
-          const circle = item.querySelector('.modern-circle');
-          if (circle) circle.classList.remove('filled');
-        });
+          dropdown.classList.add('hidden');
+
+          // Reset selected items
+          dropdown.querySelectorAll('.modern-item').forEach(item => {
+              item.classList.remove('selected');
+
+              const checkbox = item.querySelector('.modern-checkbox');
+              if (checkbox) checkbox.checked = false;
+
+              const circle = item.querySelector('.modern-circle');
+              if (circle) circle.classList.remove('filled');
+          });
+
+          // Reset disabled columns
+          updateColumnDisabledStates(dropdown);
       }
     }
 
