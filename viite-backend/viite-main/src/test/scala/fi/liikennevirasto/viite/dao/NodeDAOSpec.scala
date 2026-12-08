@@ -248,14 +248,14 @@ class NodeDAOSpec extends AnyFunSuite with Matchers with BaseDAO {
       )
 
       // fetch
-      val resultForQuery1 = dao.fetchNodesForRoadAddressBrowser(Some("2022-01-01"), None, Some(roadPart.roadNumber), None, None)
+      val resultForQuery1 = dao.fetchNodesForRoadAddressBrowser(Some("2022-01-01"), Seq.empty, Some(roadPart.roadNumber), None, None)
       resultForQuery1.size should be (2)
       resultForQuery1.head shouldBe a [NodeForRoadAddressBrowser]
 
-      val resultForQuery2 = dao.fetchNodesForRoadAddressBrowser(Some("1992-01-01"), None, Some(roadPart.roadNumber), None, None)
+      val resultForQuery2 = dao.fetchNodesForRoadAddressBrowser(Some("1992-01-01"), Seq.empty, Some(roadPart.roadNumber), None, None)
       resultForQuery2.size should be (0)
 
-      val resultForQuery3 = dao.fetchNodesForRoadAddressBrowser(Some("2020-12-12"), None, Some(roadPart.roadNumber), None, None)
+      val resultForQuery3 = dao.fetchNodesForRoadAddressBrowser(Some("2020-12-12"), Seq.empty, Some(roadPart.roadNumber), None, None)
       resultForQuery3.size should be (1)
     }
   }

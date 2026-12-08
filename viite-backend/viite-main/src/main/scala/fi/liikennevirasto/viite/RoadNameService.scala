@@ -30,17 +30,9 @@ class RoadNameService {
     }
   }
 
-  def getRoadNamesForRoadAddressBrowser(situationDate: Option[String], ely: Option[String], roadMaintainer: Option[String], roadNumber: Option[Long], minRoadPartNumber: Option[Long], maxRoadPartNumber: Option[Long]): Seq[RoadNameForRoadAddressBrowser] = {
-
-
-    val roadMaintainerOpt = (ely, roadMaintainer) match {
-      case (ely, None) => ely
-      case (None, roadMaintainer) => roadMaintainer
-      case (ely, roadMaintainer) => roadMaintainer
-      case _ => None
-    }
+  def getRoadNamesForRoadAddressBrowser(situationDate: Option[String], roadMaintainers: Seq[Option [String]], roadNumber: Option[Long], minRoadPartNumber: Option[Long], maxRoadPartNumber: Option[Long]): Seq[RoadNameForRoadAddressBrowser] = {
     runWithReadOnlySession {
-      RoadNameDAO.fetchRoadNamesForRoadAddressBrowser(situationDate, roadMaintainerOpt, roadNumber, minRoadPartNumber, maxRoadPartNumber)
+      RoadNameDAO.fetchRoadNamesForRoadAddressBrowser(situationDate, roadMaintainers, roadNumber, minRoadPartNumber, maxRoadPartNumber)
     }
   }
 

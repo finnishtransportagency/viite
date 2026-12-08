@@ -33,7 +33,7 @@ class RoadNameDAOSpec extends AnyFunSuite with Matchers {
      )
 
      // fetch with situation date the same as the roadways startDate
-     val resForFetch1 = RoadNameDAO.fetchRoadNamesForRoadAddressBrowser(Some(date), None, Some(roadNumber), None, None )
+     val resForFetch1 = RoadNameDAO.fetchRoadNamesForRoadAddressBrowser(Some(date), Seq.empty, Some(roadNumber), None, None )
 
      println("Test when fetchRoadNamesForRoadAddressBrowser then return RoadNameForRoadAddressBrowser based on the query")
      println(s"FETCHED ROAD NAMES FOR ROAD ADDRESS BROWSER ::: ${resForFetch1.size}")
@@ -44,7 +44,7 @@ class RoadNameDAOSpec extends AnyFunSuite with Matchers {
      resForFetch1.head.roadNumber should equal(roadNumber)
 
      // fetch with situation date older than the roadway of the road name
-     val resForFetch2 = RoadNameDAO.fetchRoadNamesForRoadAddressBrowser(Some(olderDate), None, Some(roadNumber), None, None)
+     val resForFetch2 = RoadNameDAO.fetchRoadNamesForRoadAddressBrowser(Some(olderDate), Seq.empty, Some(roadNumber), None, None)
      resForFetch2.size should be (0)
    }
  }
@@ -105,7 +105,7 @@ class RoadNameDAOSpec extends AnyFunSuite with Matchers {
      )
 
      // result for situation date after changes
-     val res = RoadNameDAO.fetchRoadNamesForRoadAddressBrowser(Some(situationDate), None, Some(roadNumber), None, None)
+     val res = RoadNameDAO.fetchRoadNamesForRoadAddressBrowser(Some(situationDate), Seq.empty, Some(roadNumber), None, None)
 
      res.size should be (1)
      res.head shouldBe a [RoadNameForRoadAddressBrowser]
@@ -113,7 +113,7 @@ class RoadNameDAOSpec extends AnyFunSuite with Matchers {
      res.head.roadName should be ("newName")
 
      // result for history situation date
-     val res2 = RoadNameDAO.fetchRoadNamesForRoadAddressBrowser(Some(situationDateDayBeforeChanges), None, Some(roadNumber), None, None)
+     val res2 = RoadNameDAO.fetchRoadNamesForRoadAddressBrowser(Some(situationDateDayBeforeChanges), Seq.empty, Some(roadNumber), None, None)
      res2.size should be (1)
      res2.head shouldBe a [RoadNameForRoadAddressBrowser]
      res2.head.evk should be (1)

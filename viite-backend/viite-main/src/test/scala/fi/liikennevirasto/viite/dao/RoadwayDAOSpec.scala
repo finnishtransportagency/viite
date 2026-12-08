@@ -1006,7 +1006,7 @@ class RoadwayDAOSpec extends AnyFunSuite with Matchers {
 
      dao.create(roadways)
 
-     val result = dao.fetchTracksForRoadAddressBrowser(Some(date), None, Some(roadPart.roadNumber), Some(roadPart.partNumber), Some(roadPart.partNumber))
+     val result = dao.fetchTracksForRoadAddressBrowser(Some(date), Seq.empty, Some(roadPart.roadNumber), Some(roadPart.partNumber), Some(roadPart.partNumber))
 
      result.size should be (11)
      val (combinedTrack, twoTrack) = result.partition(row => row.track == 0)
@@ -1064,7 +1064,7 @@ class RoadwayDAOSpec extends AnyFunSuite with Matchers {
 
      dao.create(roadways)
 
-     val result = dao.fetchRoadPartsForRoadAddressBrowser(Some(date), None, Some(roadPart.roadNumber), Some(roadPart.partNumber), Some(roadPart.partNumber))
+     val result = dao.fetchRoadPartsForRoadAddressBrowser(Some(date), Seq.empty, Some(roadPart.roadNumber), Some(roadPart.partNumber), Some(roadPart.partNumber))
      result.size should be (1)                               // one road part should always return one result row
      result.head shouldBe a [RoadPartForRoadAddressBrowser]
      result.head.addrMRange should be (AddrMRange(0, 5239)) // AddrMRange(max endAddrM - min startAddrM,  max endAddrM)
@@ -1109,25 +1109,25 @@ class RoadwayDAOSpec extends AnyFunSuite with Matchers {
      dao.create(Seq(roadway1HistoryRow,roadway1,roadway2))
 
      // situation date after changes
-     val resultForRoadParts = dao.fetchRoadPartsForRoadAddressBrowser(Some(afterChangesSituationDate), None, Some(roadPart.roadNumber), Some(roadPart.partNumber), Some(roadPart.partNumber))
+     val resultForRoadParts = dao.fetchRoadPartsForRoadAddressBrowser(Some(afterChangesSituationDate), Seq.empty, Some(roadPart.roadNumber), Some(roadPart.partNumber), Some(roadPart.partNumber))
      resultForRoadParts.size should be (1) // a single line per (the whole) road part
      resultForRoadParts.head shouldBe a [RoadPartForRoadAddressBrowser]
      resultForRoadParts.head.addrMRange.end should be (2200)
 
      // situation date before changes
-     val historyResultForRoadPart = dao.fetchRoadPartsForRoadAddressBrowser(Some(historyChangesSituationDate), None, Some(roadPart.roadNumber), Some(roadPart.partNumber), Some(roadPart.partNumber))
+     val historyResultForRoadPart = dao.fetchRoadPartsForRoadAddressBrowser(Some(historyChangesSituationDate), Seq.empty, Some(roadPart.roadNumber), Some(roadPart.partNumber), Some(roadPart.partNumber))
      historyResultForRoadPart.size should be (1)
      historyResultForRoadPart.head shouldBe a [RoadPartForRoadAddressBrowser]
      historyResultForRoadPart.head.addrMRange.end should be (2080)
 
      // situation date after changes
-     val resultForTrack = dao.fetchTracksForRoadAddressBrowser(Some(afterChangesSituationDate), None, Some(roadPart.roadNumber), Some(roadPart.partNumber), Some(roadPart.partNumber))
+     val resultForTrack = dao.fetchTracksForRoadAddressBrowser(Some(afterChangesSituationDate), Seq.empty, Some(roadPart.roadNumber), Some(roadPart.partNumber), Some(roadPart.partNumber))
      resultForTrack.size should be (1)
      resultForTrack.head shouldBe a [TrackForRoadAddressBrowser]
      resultForTrack.head.addrMRange.end should be (2200)
 
      // situation date before changes
-     val historyResultTrack = dao.fetchTracksForRoadAddressBrowser(Some(historyChangesSituationDate), None, Some(roadPart.roadNumber), Some(roadPart.partNumber), Some(roadPart.partNumber))
+     val historyResultTrack = dao.fetchTracksForRoadAddressBrowser(Some(historyChangesSituationDate), Seq.empty, Some(roadPart.roadNumber), Some(roadPart.partNumber), Some(roadPart.partNumber))
      historyResultTrack.size should be (1)
      historyResultTrack.head shouldBe a [TrackForRoadAddressBrowser]
      historyResultTrack.head.addrMRange.end should be (2080)
