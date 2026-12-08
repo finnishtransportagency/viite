@@ -309,7 +309,7 @@ class JunctionDAO extends BaseDAO {
 
   def fetchJunctionsForRoadAddressBrowser(
                                            situationDate: Option[String],
-                                           roadMaintainer: Option[String],
+                                           roadMaintainers: Seq[Option[String]],
                                            roadNumber: Option[Long],
                                            minRoadPartNumber: Option[Long],
                                            maxRoadPartNumber: Option[Long]
@@ -322,13 +322,10 @@ class JunctionDAO extends BaseDAO {
       .map(date => sqls"AND r.start_date <= $date::date")
       .getOrElse(sqls"")
 
-    val roadMaintainerCondition = roadMaintainer
-      .map(rm => sqls"AND r.road_maintainer = $rm")
-      .getOrElse(sqls"")
-
     val roadNumberCondition = roadNumber
       .map(rn => sqls"AND r.road_number = $rn")
       .getOrElse(sqls"")
+
 
     val roadPartCondition = (minRoadPartNumber, maxRoadPartNumber) match {
       case (Some(minPart), Some(maxPart)) => sqls"AND r.road_part_number BETWEEN $minPart AND $maxPart"
@@ -337,14 +334,19 @@ class JunctionDAO extends BaseDAO {
       case _                              => sqls""
     }
 
-    val isRoadMaintainerEvk = roadMaintainer.exists(_.contains("EVK"))
-    val transitionBoundary = DateTime.parse("2025-12-31")
+    val transitionDateStart = DateTime.parse("2026-01-01")
+    val transitionDateEnd = DateTime.parse("2025-12-31")
+    val roadMaintainerHeadOption = roadMaintainers.headOption.flatten
+    val isHeadOptionNotNull = roadMaintainerHeadOption.isDefined
+    val isHeadOptionEVK = roadMaintainerHeadOption.exists(rm => rm.contains("EVK"))
+    val flattenedRoadMaintainers = roadMaintainers.flatten
+    val roadMaintainerCondition = if (isHeadOptionNotNull) sqls" AND road_maintainer in ($flattenedRoadMaintainers)" else sqls""
 
-    val case1 = parsedSituationDate.exists(d => d.isBefore(transitionBoundary.plusDays(1))) && isRoadMaintainerEvk
-    val case2 = parsedSituationDate.exists(_.isAfter(transitionBoundary)) && !isRoadMaintainerEvk
+    val improvedCase1 = parsedSituationDate.exists(_.isBefore(transitionDateStart)) && isHeadOptionNotNull && isHeadOptionEVK
+    val improvedCase2 = parsedSituationDate.exists(_.isAfter(transitionDateEnd)) && isHeadOptionNotNull && !isHeadOptionEVK
 
     val roadwaysCtePrefix: SQLSyntax =
-      if (case1) {
+      if (improvedCase1) {
         // EVK + date <= 2025-12-31: anchor by roadway rows that start at transition date
         sqls"""
       WITH roadway_numbers AS (
@@ -352,7 +354,7 @@ class JunctionDAO extends BaseDAO {
         FROM roadway r0
         WHERE r0.valid_to IS NULL
           ${roadNumber.map(v => sqls"AND r0.road_number = $v").getOrElse(sqls"")}
-          ${roadMaintainer.map(v => sqls"AND r0.road_maintainer = $v").getOrElse(sqls"")}
+          $roadMaintainerCondition
           ${(minRoadPartNumber, maxRoadPartNumber) match {
           case (Some(minPart), Some(maxPart)) => sqls"AND r0.road_part_number BETWEEN $minPart AND $maxPart"
           case (None, Some(maxPart))          => sqls"AND r0.road_part_number <= $maxPart"
@@ -372,7 +374,7 @@ class JunctionDAO extends BaseDAO {
           $roadPartCondition
       )
       """
-      } else if (case2) {
+      } else if (improvedCase2) {
         // non-EVK + date > 2025-12-31: anchor by roadway rows that end at transition date
         sqls"""
       WITH roadway_numbers AS (
@@ -380,7 +382,7 @@ class JunctionDAO extends BaseDAO {
         FROM roadway r0
         WHERE r0.valid_to IS NULL
           ${roadNumber.map(v => sqls"AND r0.road_number = $v").getOrElse(sqls"")}
-          ${roadMaintainer.map(v => sqls"AND r0.road_maintainer = $v").getOrElse(sqls"")}
+          $roadMaintainerCondition
           ${(minRoadPartNumber, maxRoadPartNumber) match {
           case (Some(minPart), Some(maxPart)) => sqls"AND r0.road_part_number BETWEEN $minPart AND $maxPart"
           case (None, Some(maxPart))          => sqls"AND r0.road_part_number <= $maxPart"

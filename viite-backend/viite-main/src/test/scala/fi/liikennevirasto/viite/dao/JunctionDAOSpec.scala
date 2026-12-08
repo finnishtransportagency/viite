@@ -158,12 +158,12 @@ class JunctionDAOSpec extends AnyFunSuite with Matchers {
                                           minRoadPartNumber: Option[Long], maxRoadPartNumber: Option[Long]): Seq[JunctionForRoadAddressBrowser] = */
 
      // fetch and test
-     val resultForQuery1 = dao.fetchJunctionsForRoadAddressBrowser(situationDate = Some("2022-01-01"), roadMaintainer= None, roadNumber = Some(roadPart.roadNumber), minRoadPartNumber = None, maxRoadPartNumber = None)
+     val resultForQuery1 = dao.fetchJunctionsForRoadAddressBrowser(situationDate = Some("2022-01-01"), roadMaintainers= Seq.empty, roadNumber = Some(roadPart.roadNumber), minRoadPartNumber = None, maxRoadPartNumber = None)
      resultForQuery1.size should be (1)
      resultForQuery1.head shouldBe a [JunctionForRoadAddressBrowser]
      resultForQuery1.head.beforeAfter should (contain (1) and contain (2) and have length 2) // 1 = Before, 2 = After
 
-     val resultForQuery2 = dao.fetchJunctionsForRoadAddressBrowser(Some("1992-01-01"), None, Some(roadPart.roadNumber), None, None)
+     val resultForQuery2 = dao.fetchJunctionsForRoadAddressBrowser(Some("1992-01-01"), Seq.empty, Some(roadPart.roadNumber), None, None)
      resultForQuery2.size should be (0)
    }
  }

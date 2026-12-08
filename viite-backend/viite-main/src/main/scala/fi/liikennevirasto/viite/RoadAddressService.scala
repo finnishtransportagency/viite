@@ -656,28 +656,15 @@ class RoadAddressService(
     roadwayAddressMapper.getRoadAddressesByRoadway(roadways)
   }
 
-  def getTracksForRoadAddressBrowser(situationDate: Option[String], ely: Option[String], roadMaintainer: Option[String], roadNumber: Option[Long], minRoadPartNumber: Option[Long], maxRoadPartNumber: Option[Long]): Seq[TrackForRoadAddressBrowser] = {
-    val roadMaintainerOpt = (ely, roadMaintainer) match {
-      case (ely, None) => ely
-      case (None, roadMaintainer) => roadMaintainer
-      case _ => None
-    }
-
+  def getTracksForRoadAddressBrowser(situationDate: Option[String], roadMaintainers: Seq[Option[String]], roadNumber: Option[Long], minRoadPartNumber: Option[Long], maxRoadPartNumber: Option[Long]): Seq[TrackForRoadAddressBrowser] = {
     runWithReadOnlySession {
-      roadwayDAO.fetchTracksForRoadAddressBrowser(situationDate, roadMaintainerOpt, roadNumber, minRoadPartNumber, maxRoadPartNumber)
+      roadwayDAO.fetchTracksForRoadAddressBrowser(situationDate, roadMaintainers, roadNumber, minRoadPartNumber, maxRoadPartNumber)
     }
   }
 
-  def getRoadPartsForRoadAddressBrowser(situationDate: Option[String], ely: Option[String], roadMaintainer: Option[String], roadNumber: Option[Long], minRoadPartNumber: Option[Long], maxRoadPartNumber: Option[Long]): Seq[RoadPartForRoadAddressBrowser] = {
-
-    val roadMaintainerOpt = (ely, roadMaintainer) match {
-      case (ely, None) => ely
-      case (None, roadMaintainer) => roadMaintainer
-      case _ => None
-    }
-
+  def getRoadPartsForRoadAddressBrowser(situationDate: Option[String], roadMaintainers: Seq[Option[String]], roadNumber: Option[Long], minRoadPartNumber: Option[Long], maxRoadPartNumber: Option[Long]): Seq[RoadPartForRoadAddressBrowser] = {
     runWithReadOnlySession {
-      roadwayDAO.fetchRoadPartsForRoadAddressBrowser(situationDate, roadMaintainerOpt, roadNumber, minRoadPartNumber, maxRoadPartNumber)
+      roadwayDAO.fetchRoadPartsForRoadAddressBrowser(situationDate, roadMaintainers, roadNumber, minRoadPartNumber, maxRoadPartNumber)
     }
   }
 
