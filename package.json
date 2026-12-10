@@ -36,6 +36,6 @@
     "test:watch": "node --watch scripts/run-unit-tests.mjs",
     "build": "npm test && npm run prepare:public && vite build",
     "deploy": "npm run build",
-    "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort"
+    "preview": "kill-port 9080 && concurrently --kill-others --names docker,backend,frontend \"docker compose -f local-dev/postgis/docker-compose.yaml up\" \"sbt run\" \"vite preview --host 127.0.0.1 --port 9080 --strictPort\""
   }
 }

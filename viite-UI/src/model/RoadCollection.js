@@ -252,6 +252,6 @@ export function RoadCollection() {
 		getGroupByLinearLocationId: getGroupByLinearLocationId,
 		setSelectedRoadLinkModels: setSelectedRoadLinkModels,
 		reset: reset,
-		findReservedProjectLinks: findReservedProjectLinks,
+		findReservedProjectLinks: findReservedProjectLinks
 	};
 }

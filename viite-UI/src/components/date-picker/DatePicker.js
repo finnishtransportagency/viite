@@ -114,7 +114,6 @@ export function DatePicker(options) {
 	};
 
 	const initialize = function (container) {
-		const momentLib = window.moment;
 		const PikadayCtor = window.Pikaday;
 		const $container = $(container);
 		$container.html(render());
@@ -166,7 +165,6 @@ export function DatePicker(options) {
 	};
 
 	const addToElement = function (element) {
-		const momentLib = window.moment;
 		const $element = $(element);
 		$inputRef = $element;
 		bindEditableDateInput($element);

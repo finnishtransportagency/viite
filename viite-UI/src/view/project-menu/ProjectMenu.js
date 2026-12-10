@@ -13,9 +13,8 @@ import { showToast } from '@components/toast/Toast.js';
 import { setMainMenuState } from '@view/MainMenu.js';
 import { selectLayer } from '@model/ApplicationModel.js';
 import { fetchProjectLinks, clearOnProjectClose as clearProjectLinkLayer, setProjectLinkDiscardChanges } from '@view/map/layers/ProjectLinkLayer.js';
-import { clearLinkPropertyLayer } from '@view/map/layers/LinkPropertyLayer.js';
+import { clearLinkPropertyLayer, highlightProject } from '@view/map/layers/LinkPropertyLayer.js';
 import { getNavigation } from '@router.js';
-import { highlightProject } from '@view/map/layers/LinkPropertyLayer.js';
 
 const States = {
 	CONFIGURATION:   'CONFIGURATION',
