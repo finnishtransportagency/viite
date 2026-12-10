@@ -140,7 +140,7 @@ export function LinkInfo(selectedLinkProperty) {
 			? _.reduce(links, (acc, l) => acc + (l.addrMRange.end - l.addrMRange.start), 0)
 			: '';
 
-		const label = (links.length === 1) ? 'PITUUS' : 'YHTEENLASKETTU PITUUS';
+		const label = 'YHTEENLASKETTU PITUUS';
 		return constructField(label, totalLength);
 	}
 

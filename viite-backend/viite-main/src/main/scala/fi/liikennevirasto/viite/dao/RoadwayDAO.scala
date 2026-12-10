@@ -1188,20 +1188,24 @@ class RoadwayDAO extends BaseDAO {
     )))
   }
 
-  def fetchTracksForRoadAddressBrowser(situationDate: Option[String], roadMaintainer: Option[String], roadNumber: Option[Long],
+  def fetchTracksForRoadAddressBrowser(situationDate: Option[String], roadMaintainers: Seq[Option[String]], roadNumber: Option[Long],
                                        minRoadPartNumber: Option[Long], maxRoadPartNumber: Option[Long]): Seq[TrackForRoadAddressBrowser] = {
 
+    val roadMaintainerHeadOption = roadMaintainers.headOption.flatten
+
+    val isHeadOptionNotNull = roadMaintainerHeadOption.isDefined
+    val isHeadOptionEVK = roadMaintainerHeadOption.exists(rm => rm.contains("EVK"))
+
     val parsedSituationDate = situationDate.map(DateTime.parse)
+
+    val flattenedRoadMaintainers = roadMaintainers.flatten
 
     val dateCondition = situationDate.map(date =>
       sqls"AND start_date <= $date::date AND (end_date >= $date::date OR end_date IS NULL)"
     ).getOrElse(sqls"")
 
-    val roadMaintainerCondition = roadMaintainer.map(roadMaintainer => sqls" AND road_maintainer = $roadMaintainer").getOrElse(sqls"")
+    val roadMaintainerCondition = if (isHeadOptionNotNull) sqls" AND road_maintainer in ($flattenedRoadMaintainers)" else sqls""
     val roadNumberCondition = roadNumber.map(roadNumber => sqls" AND road_number = $roadNumber").getOrElse(sqls"")
-
-    val isRoadMaintainerEvk = roadMaintainer.exists(rm => rm.contains("EVK"))
-
 
     val roadPartCondition = {
       val parts = (minRoadPartNumber, maxRoadPartNumber)
@@ -1213,17 +1217,14 @@ class RoadwayDAO extends BaseDAO {
       }
     }
 
-
     val transitionDateStart = DateTime.parse("2026-01-01")
     val transitionDateEnd = DateTime.parse("2025-12-31")
 
-    val case1 = parsedSituationDate.exists(_.isBefore(transitionDateStart)) && isRoadMaintainerEvk
-    val case2 = parsedSituationDate.exists(_.isAfter(transitionDateEnd)) && !isRoadMaintainerEvk
-    val case3 = !case1 && !case2
-
+    val improvedCase1 = parsedSituationDate.exists(_.isBefore(transitionDateStart)) && isHeadOptionNotNull && isHeadOptionEVK
+    val improvedCase2 = parsedSituationDate.exists(_.isAfter(transitionDateEnd)) && isHeadOptionNotNull && !isHeadOptionEVK
 
     val roadwaysCtePrefix: SQLSyntax =
-      if (case1) {  // Case 1: Elinvoimakeskus road_maintainer and before 2026-01-01
+      if (improvedCase1) {  // Case 1: Elinvoimakeskus road_maintainer and before 2026-01-01
         sqls"""
       WITH roadway_numbers AS (
         SELECT DISTINCT r0.roadway_number
@@ -1244,7 +1245,7 @@ class RoadwayDAO extends BaseDAO {
           $roadPartCondition
       )
     """
-      } else if (case2) { // Case 2: ELY road_maintainer and after 2025-12-31
+      } else if (improvedCase2) { // Case 2: ELY road_maintainer and after 2025-12-31
         sqls"""
       WITH roadway_numbers AS (
         SELECT DISTINCT r0.roadway_number
@@ -1373,7 +1374,7 @@ class RoadwayDAO extends BaseDAO {
 
   def fetchRoadPartsForRoadAddressBrowser(
                                            situationDate: Option[String],
-                                           roadMaintainer: Option[String],
+                                           roadMaintainers: Seq[Option[String]],
                                            roadNumber: Option[Long],
                                            minRoadPartNumber: Option[Long],
                                            maxRoadPartNumber: Option[Long]
@@ -1385,13 +1386,18 @@ class RoadwayDAO extends BaseDAO {
       .map(date => sqls"AND start_date <= $date::date AND (end_date >= $date::date OR end_date IS NULL)")
       .getOrElse(sqls"")
 
-    val roadMaintainerCondition = roadMaintainer
-      .map(rm => sqls" AND road_maintainer = $rm")
-      .getOrElse(sqls"")
+    val roadMaintainerHeadOption = roadMaintainers.headOption.flatten
+
+    val isHeadOptionNotNull = roadMaintainerHeadOption.isDefined
+    val isHeadOptionEVK = roadMaintainerHeadOption.exists(rm => rm.contains("EVK"))
+
+    val flattenedRoadMaintainers = roadMaintainers.flatten
+    val roadMaintainerCondition = if (isHeadOptionNotNull) sqls" AND road_maintainer in ($flattenedRoadMaintainers)" else sqls""
 
     val roadNumberCondition = roadNumber
       .map(rn => sqls" AND road_number = $rn")
       .getOrElse(sqls"")
+
 
     val roadPartCondition = (minRoadPartNumber, maxRoadPartNumber) match {
       case (Some(minPart), Some(maxPart)) => sqls"AND road_part_number BETWEEN $minPart AND $maxPart"
@@ -1400,15 +1406,15 @@ class RoadwayDAO extends BaseDAO {
       case _                              => sqls""
     }
 
-    // EVK evaluation + situationDate boundary evaluation (<= 2025-12-31 vs > 2025-12-31)
-    val isRoadMaintainerEvk = roadMaintainer.exists(_.contains("EVK"))
-    val transitionBoundary = DateTime.parse("2025-12-31")
+    val transitionDateStart = DateTime.parse("2026-01-01")
+    val transitionDateEnd = DateTime.parse("2025-12-31")
 
-    val case1 = parsedSituationDate.exists(d => d.isBefore(transitionBoundary.plusDays(1))) && isRoadMaintainerEvk
-    val case2 = parsedSituationDate.exists(_.isAfter(transitionBoundary)) && !isRoadMaintainerEvk
+    // EVK evaluation + situationDate boundary evaluation (<= 2025-12-31 vs > 2025-12-31)
+    val improvedCase1 = parsedSituationDate.exists(_.isBefore(transitionDateStart)) && isHeadOptionNotNull && isHeadOptionEVK
+    val improvedCase2 = parsedSituationDate.exists(_.isAfter(transitionDateEnd)) && isHeadOptionNotNull && !isHeadOptionEVK
 
     val roadwaysCtePrefix: SQLSyntax =
-      if (case1) {
+      if (improvedCase1) {
         // EVK + date <= 2025-12-31: anchor by roadway rows that start at transition date
         sqls"""
         WITH roadway_numbers AS (
@@ -1430,7 +1436,7 @@ class RoadwayDAO extends BaseDAO {
             $roadPartCondition
         )
       """
-      } else if (case2) {
+      } else if (improvedCase2) {
         // non-EVK + date > 2025-12-31: anchor by roadway rows that end at transition date
         sqls"""
         WITH roadway_numbers AS (
