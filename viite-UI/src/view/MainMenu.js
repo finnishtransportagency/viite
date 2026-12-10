@@ -10,7 +10,7 @@ import { ProjectList } from '@view/project-menu/project-list/ProjectList.js';
 import { AdminPanel } from '@view/admin-panel/AdminPanel.js';
 import { RoadAddressBrowserWindow } from '@view/road-address-inspection/RoadAddressBrowserWindow.js';
 import { RoadAddressChangesBrowserWindow } from '@view/road-address-inspection/RoadAddressChangesBrowserWindow.js';
-import { RoadNamingToolWindow } from '@view/road-name-maintenance-modal/RoadNamingToolWindow.js';
+import { RoadNamingPanel } from '@/view/road-naming-panel/RoadNamingPanel.js';
 import { RoadNetworkErrorsList } from '@view/road-network-errors-list/RoadNetworkErrorsList.js';
 import { getStartupParameters } from '@model/ApplicationModel.js';
 import { button } from '@components/button/Button.js';
@@ -49,7 +49,7 @@ export function MainMenu(options = {}) {
 	const views = {
 		linkInfo: new LinkInfo(selectedLinkProperty),
 		projectList: new ProjectList({ ...options, menu, roadCollection }),
-		roadNamingTool: new RoadNamingToolWindow(roadNameCollection),
+		roadNamingPanel: new RoadNamingPanel(roadNameCollection),
 		roadAddressBrowser: new RoadAddressBrowserWindow(),
 		roadAddressChangesBrowser: new RoadAddressChangesBrowserWindow(),
 		roadNetworkErrorsList: new RoadNetworkErrorsList(),
@@ -96,7 +96,7 @@ export function MainMenu(options = {}) {
 			menu.setBody(views.linkInfo.render(data));
 		},
 		[MENU_STATE.PROJECT]: () => views.projectList.show(),
-		[MENU_STATE.NAME_TOOL]: () => views.roadNamingTool.show(),
+		[MENU_STATE.NAME_TOOL]: () => views.roadNamingPanel.show(),
 		[MENU_STATE.NODE]: () => views.nodeMenu.setNodeMenuState('search'),
 		[MENU_STATE.ROAD_ADDRESS_BROWSER]: () => views.roadAddressBrowser.show(),
 		[MENU_STATE.ROAD_ADDRESS_CHANGES]: () => views.roadAddressChangesBrowser.show(),

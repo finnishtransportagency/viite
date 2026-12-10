@@ -4,7 +4,7 @@ import { DatePicker } from '@components/date-picker/DatePicker.js';
 import { button } from '@components/button/Button.js';
 import { showToast } from '@components/toast/Toast.js';
 
-export function RoadNamingToolWindow(roadNameCollection) {
+export function RoadNamingPanel(roadNameCollection) {
 	const newId = -1000;
 	const defaultDateFormat = 'DD.MM.YYYY';
 	const acceptedDateFormats = ['D.M.YYYY', 'DD.MM.YYYY'];
@@ -34,13 +34,16 @@ export function RoadNamingToolWindow(roadNameCollection) {
 	};
 
 	const staticFieldRoadNumber = (dataField, roadId) => `
-      <div>
-        <input class="input-road-details-readonly" value="${dataField}" data-FieldName="roadNumber" name="roadNumber-${roadId}" readonly>
-      </div>
+        <input
+          class="input-road-details-readonly"
+          value="${dataField}"
+          data-FieldName="roadNumber"
+          name="roadNumber-${roadId}" readonly
+        >
     `;
 
 	const staticFieldRoadList = (dataField, writable, roadId, fieldName, maxLength) => {
-		const inputClass = writable ? "form-control" : "input-road-details-readonly";
+		const inputClass = writable ? "form-control road-name-input" : "input-road-details-readonly";
 		const readOnly = writable ? "" : "readonly";
 		const leftMargin = writable ? "margin-left: 8px;" : "";
 		const maxLengthAttr = (maxLength !== undefined) ? `maxlength="${maxLength}"` : "";
@@ -137,21 +140,36 @@ export function RoadNamingToolWindow(roadNameCollection) {
 		}
 	};
 
-	const retroactivelyAddDatePickers = (originalStartDate) => {
-		const inputs = $('.date-picker-input[data-FieldName="startDate"]:not([placeholder])');
-		inputs.each((_, input) => {
-			if (parseInt(input.dataset.roadid) === newId && !$(input).hasClass('hasDatepicker')) {
-				const datePicker = new DatePicker({
-					id: input.id,
-					minDate: originalStartDate,
-					onChange: () => {
-						toggleSaveButton();
-					}
-				});
-				datePicker.addToElement($(input));
-			}
-		});
-	};
+  const retroactivelyAddDatePickers = (originalStartDate) => {
+    // Find start date inputs that haven't been initialized with a placeholder.
+    const $inputs = $('.date-picker-input[data-FieldName="startDate"]:not([placeholder])');
+
+    $inputs.each((_, input) => {
+      const isTargetRoad = parseInt(input.dataset.roadid) === newId;
+      const hasDatePicker = $(input).hasClass('hasDatepicker');
+
+      // Only initialize date pickers for the target road if not already initialized.
+      if (!isTargetRoad || hasDatePicker) {
+        return;
+      }
+
+      const datePicker = new DatePicker({
+        id: input.id,
+        minDate: originalStartDate,
+        onChange: (valueOrEvent) => {
+          // Update the input value when the date picker returns a formatted date.
+          if (typeof valueOrEvent === 'string') {
+            $(input).val(valueOrEvent);
+          }
+
+          editEvent({ target: input });
+        }
+      });
+
+      datePicker.addToElement($(input));
+    });
+  };
+
 
 	function toggleSaveButton() {
 		const newRow = $('#newRoadName');
@@ -184,7 +202,7 @@ export function RoadNamingToolWindow(roadNameCollection) {
 		const parentRow = target.closest(".roadList-item");
 		const originalRoadId = parentRow.attr("data-originalRoadId");
 		const originalStartDate = parentRow.attr("data-originalStartDate");
-
+    console.log("Field name:", fieldName);
 		switch (fieldName) {
 		case "roadName":
 			roadNameCollection.setRoadName(roadId, fieldValue);
@@ -261,12 +279,12 @@ export function RoadNamingToolWindow(roadNameCollection) {
 		toggleSaveButton();
 	}
 
-	function bindEvents() {
-		const $content = modal.getContent();
+  function bindEvents() {
+    const $content = modal.getContent();
 
-		// Use the modal's content container for event delegation
-		$content.on('input change', '.form-control, .date-picker-input', (e) => editEvent(e));
-	}
+    $content.on('input change', 'input[data-FieldName="roadName"]', (e) => editEvent(e));
+    $content.on('input change', '.date-picker-input', (e) => editEvent(e));
+  }
 
 	function showRoadNamingToolWindow() {
 		modal = new ModalContainer({

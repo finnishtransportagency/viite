@@ -350,6 +350,7 @@ export function RoadAddressBrowserWindow() {
 	 * Nodes and Junctions can only be browsed on the current road network (complete history info not available).
 	 */
 	function onTargetSelectionChange(values) {
+    if (!values || !values.length) return;
 		const value = values && values.length ? values[0] : 'Tracks';
 		const situationDate = modal.getContent().find('#roadAddrSituationDate')[0];
 		if (!situationDate) return;
