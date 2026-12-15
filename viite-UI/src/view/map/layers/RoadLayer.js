@@ -158,8 +158,9 @@ export function initRoadLayer(map) {
 		);
 	};
 
-	refresh = function (mapState) {
-		if (mapState.zoom < zoomlevels.minZoomForRoadLinks) {
+	refresh = function () {
+    const zoomLevel = zoomlevels.getViewZoom(map);
+		if (zoomLevel < zoomlevels.minZoomForRoadLinks) {
 			roadLayer.getSource().clear();
 			clearLinkPropertyLayer();
 			clearNodeLayer();

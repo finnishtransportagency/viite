@@ -5,7 +5,6 @@ import { Spinner } from '@components/spinner/Spinner.js';
 import { DataTable, NodeTableUtils } from '@node-menu/DataTable.js';
 import { dateutil } from '@utils/DateUtils.js';
 import { ViiteEnumerations } from '@utils/ViiteEnumerations.js';
-import { getZoomLevel } from '@view/map/MapView.js';
 import { refreshRoadLayer } from '@view/map/layers/RoadLayer.js';
 import { setNodeMenuState } from '@node-menu/NodeMenu.js';
 import { getJunctionPointEditableStatus } from '@utils/BackendUtils.js';
@@ -135,7 +134,7 @@ export function NodeEditor(
 	};
 
 	const onSaveSuccess = () => {
-		refreshRoadLayer({ zoom: getZoomLevel() });
+		refreshRoadLayer();
 		getContainer().off('.nodeEditor');
 		selectedNodesAndJunctions.closeNode(false);
 		exitEditor('search');

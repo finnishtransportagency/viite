@@ -124,20 +124,6 @@ export function NodeSearchMenu(map, nodeCollection, selectedNodesAndJunctions) {
 	}
 
 	// EVENT BINDING
-  
-	$(document).on('click', `${ROOT} [data-action="result-click"]`, function (event) {
-		event.preventDefault();
-		const id = $(event.currentTarget).attr('id');
-		const node = searchResults[id];
-		if (node) {
-			moveMapToCoordinates({
-				lon: node.coordinates.x,
-				lat: node.coordinates.y,
-				zoom: 12
-			});
-			openSearchNodeWithMapData(node);
-		}
-	});
 
 	$(document).on('click', `${ROOT} .node-point-template-link`, function (event) {
 		const templateId = Number(event.currentTarget.id);
@@ -185,12 +171,38 @@ export function NodeSearchMenu(map, nodeCollection, selectedNodesAndJunctions) {
     `;
 	}
 
-	function renderSearchResults(nodes) {
-		const config = buildSearchResults(nodes);
-		const itemsHtml = _.map(config.items || [], (item) => `
+  function handleSearchResultClick(event, id) {
+      event.preventDefault();
+
+      const node = searchResults[id];
+
+      if (node) {
+          moveMapToCoordinates({
+              lon: node.coordinates.x,
+              lat: node.coordinates.y,
+              zoom: 12,
+              animationDuration: 1500
+          });
+
+          openSearchNodeWithMapData(node);
+      }
+  }
+  window.handleSearchResultClick = handleSearchResultClick;
+
+  function renderSearchResults(nodes) {
+    const config = buildSearchResults(nodes);
+
+    const itemsHtml = _.map(config.items || [], (item) => `
       <div class="node-search-results-item">
         <div class="node-search-results-primary-row">
-          <a id="${item.id}" data-action="result-click" class="node-link node-search-result-link" href="#node">${item.tieOsaEt}</a>
+          <a
+              id="${item.id}"
+              class="node-link node-search-result-link"
+              href="#node"
+              onclick="handleSearchResultClick(event, '${item.id}')"
+          >
+              ${item.tieOsaEt}
+          </a>
           ${item.name ? `<label class="node-search-results-value node-search-results-name">${item.name}</label>` : ''}
         </div>
         <div class="node-search-results-meta-row">
@@ -204,14 +216,8 @@ export function NodeSearchMenu(map, nodeCollection, selectedNodesAndJunctions) {
       </div>
     `).join('');
 
-		return `
-      <div class="node-search-section-title-container"><label>${config.title}</label></div>
-      <div id="nodes-and-junctions-content" class="node-search-results-list">
-        <label class="node-search-results-address-header">${config.addressHeader}</label>
-        ${itemsHtml}
-      </div>
-    `;
-	}
+    return itemsHtml;
+  }
 
 	function renderUntreatedTemplates(nodePointTemplates, junctionTemplates) {
 		const tables = [];

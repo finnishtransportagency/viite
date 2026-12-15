@@ -14,14 +14,14 @@ import { Footer } from '@view/footer/Footer.js';
 import { Header } from '@view/header/Header.js';
 import { initLinkPropertyLayer} from '@view/map/layers/LinkPropertyLayer.js';
 import { MainMenu } from '@view/MainMenu.js';
-import { MapView, refreshMap } from '@view/map/MapView.js';
+import { MapView } from '@view/map/MapView.js';
 import { SearchPanel } from '@view/search-panel/SearchPanel.js';
 import { NodeCollection } from '@model/NodeCollection.js';
 import { initNodeLayer } from '@view/map/layers/NodeLayer.js';
 import { ProjectCollection } from '@model/ProjectCollection.js';
 import { initProjectLinkLayer } from '@view/map/layers/ProjectLinkLayer.js';
 import { RoadCollection } from '@model/RoadCollection.js';
-import { initRoadLayer } from '@view/map/layers/RoadLayer.js';
+import { initRoadLayer, refreshRoadLayer } from '@view/map/layers/RoadLayer.js';
 import { RoadNameCollection } from '@model/RoadNameCollection.js';
 import { ScaleBar } from '@view/map/markers/ScaleBar.js';
 import { SelectedLinkProperty } from '@model/SelectedLinkProperty.js';
@@ -29,7 +29,6 @@ import { SelectedNodesAndJunctions } from '@model/SelectedNodesAndJunctions.js';
 import { SelectedProjectLink } from '@model/SelectedProjectLink.js';
 import { TileMapCollection } from '@model/TileMapCollection.js';
 import { ZoomBox } from '@view/map/markers/ZoomBox.js';
-import { zoomlevels } from '@utils/ZoomLevels.js';
 import { Environment } from '@utils/EnvironmentUtils.js';
 import { ConfirmPopup } from '@components/modals/ConfirmPopup.js';
 import { initNavigation } from '@router.js';
@@ -175,7 +174,7 @@ const initializeApplication = function (models, startupParameters, roadNameColle
 	models.selectedLinkProperty.setLinkPropertyLayer(mapContext.layers.linkProperty);
 
 	new MapView(mapContext.map);
-	refreshMap(zoomlevels.getViewZoom(mapContext.map), mapContext.map.getLayers().getArray()[0].getExtent());
+	refreshRoadLayer();
 
 	if (Environment.name() === 'integration') {
 		new ConfirmPopup('Huom!<br>Olet integraatiotestiympäristössä.', {

@@ -7,52 +7,37 @@
 
 import { eventbus } from '@utils/eventbus.js';
 import { ViiteEnumerations } from '@utils/ViiteEnumerations.js';
-import { zoomlevels } from '@utils/ZoomLevels.js';
-import { getSelectedLayer } from '@model/ApplicationModel.js';
 import { refreshRoadLayer } from '@view/map/layers/RoadLayer.js';
 
 const mapState = {
-	map: undefined,
-	zoomLevel: undefined,
-	centerLonLat: undefined
+    map: undefined
 };
 
-export function setZoomLevel(level) {
-	mapState.zoomLevel = Math.round(level);
-}
-
-export function getZoomLevel() {
-	return mapState.zoomLevel;
-}
-
 export function getCurrentLocation() {
-	return mapState.centerLonLat;
+    return mapState.map?.getView()?.getCenter();
 }
 
 export function getUserGeoLocation() {
-	if (!mapState.centerLonLat) return undefined;
+    const view = mapState.map?.getView();
+    const center = view?.getCenter();
 
-	return {
-		x: mapState.centerLonLat[0],
-		y: mapState.centerLonLat[1],
-		zoom: mapState.zoomLevel
-	};
+    if (!center) return undefined;
+
+    return {
+        x: center[0],
+        y: center[1],
+        zoom: view.getZoom()
+    };
 }
 
-export function refreshMap(zoomLevel, bbox, center) {
-	setZoomLevel(zoomLevel);
-	mapState.centerLonLat = center;
+export function moveMapToCoordinates({ lon, lat, zoom, animationDuration = 1500 }) {
+    const view = mapState.map.getView();
 
-	refreshRoadLayer({
-		selectedLayer: getSelectedLayer(),
-		zoom: mapState.zoomLevel,
-		bbox,
-		center
-	});
-}
-
-export function moveMapToCoordinates(position) {
-	mapState.map.getView().setCenter([position.lon, position.lat]);
+    view.animate({
+        center: [lon, lat],
+        zoom,
+        duration: animationDuration
+    });
 }
 
 export function fitMapToCoordinates(coordinates) {
@@ -63,7 +48,6 @@ export function MapView(map) {
 	mapState.map = map;
 	const centerMarkerLayer = new ol.source.Vector({});
 	const metaKeyCodes = ViiteEnumerations.MetaKeyCodes;
-
 
 	const drawCenterMarker = function (position) {
 		// Create a new Feature with the exact point in the center of the map
@@ -106,7 +90,7 @@ export function MapView(map) {
 	});
 
 	map.on('moveend', function () {
-		refreshMap(zoomlevels.getViewZoom(map), map.getLayers().getArray()[0].getExtent(), map.getView().getCenter());
+		refreshRoadLayer();
 		setDefaultCursor();
 	});
 

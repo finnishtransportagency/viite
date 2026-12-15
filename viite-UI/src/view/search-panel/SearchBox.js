@@ -50,7 +50,7 @@ export function SearchBox(map) {
 		showToast(
 			_.isString(message)
 				? message
-				: 'Yhteys Viitekehysmuuntimeen epäonnistui',
+				: 'Haku epäonnistui',
 			{ type: 'error' }
 		);
 	}

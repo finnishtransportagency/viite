@@ -15,8 +15,7 @@ import { ViiteEnumerations } from '@utils/ViiteEnumerations.js';
 import { selectLayer } from '@model/ApplicationModel.js';
 import { getNavigation } from '@router.js';
 import { fetchProjectLinks, openRoadAddressProject } from '@view/map/layers/ProjectLinkLayer.js';
-import { refreshMap } from '@view/map/MapView.js';
-import { zoomlevels } from '@utils/ZoomLevels.js';
+import { refreshRoadLayer } from '@view/map/layers/RoadLayer.js';
 
 export function ProjectDetailsForm(callbacks = {}) {
 	let startDatePicker = null;
@@ -374,7 +373,7 @@ export function ProjectDetailsForm(callbacks = {}) {
 
         // TODO: Find better way to refresh map after project save. Using timeout as workaround
         window.setTimeout(function () {
-          refreshMap(zoomlevels.getViewZoom(map));
+          refreshRoadLayer();
         }, 1000);
 
 				// For 'Jatka toimenpiteisiin' button, always continue to action menu

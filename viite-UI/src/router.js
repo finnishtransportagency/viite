@@ -3,7 +3,7 @@
  */
 import { zoomlevels } from '@utils/ZoomLevels.js';
 import { selectLayer } from '@model/ApplicationModel.js';
-import { refreshMap } from '@view/map/MapView.js';
+import { refreshRoadLayer } from '@view/map/layers/RoadLayer.js';
 import { eventbus } from '@utils/eventbus.js';
 import { getProjectLinkByLinkId, getRoadAddressByLinkId, getRoadLinkByMmlId, getRoadLinkByMtkId } from '@utils/BackendUtils.js';
 
@@ -164,11 +164,7 @@ export function initNavigation({ map, models }) {
 				initialCenter[0] === newCenter[0] &&
 				initialCenter[1] === newCenter[1]
 			) {
-				refreshMap(
-					zoomlevels.getViewZoom(map),
-					map.getLayers().getArray()[0].getExtent(),
-					newCenter
-				);
+				refreshRoadLayer();
 			}
 		},
 
