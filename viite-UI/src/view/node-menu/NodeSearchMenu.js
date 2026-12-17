@@ -7,6 +7,7 @@ import { setNodeMenuState } from '@node-menu/NodeMenu.js';
 import { getNavigation } from '@router.js';
 import { getTemplates } from '@utils/BackendUtils.js';
 import { renderRoadNumber } from '@node-menu/RoadNameTooltip.js';
+import { showToast } from '@components/toast/Toast.js';
 
 export function NodeSearchMenu(map, nodeCollection, selectedNodesAndJunctions) {
 	const dataTable = new DataTable();
@@ -111,8 +112,12 @@ export function NodeSearchMenu(map, nodeCollection, selectedNodesAndJunctions) {
 				setSearchResults(nodes);
 				$('#clear-node-search').prop('disabled', false);
 				nodeCollection.fitMapToSearchResults(nodes);
+        if( _.isEmpty(nodes) ) {
+        showToast("Solmuja ei löytynyt", { type: 'info' });
+        }
 			} catch (error) {
-				console.error('Search failed:', error);
+        showToast('Haku epäonnistui');
+				console.error('Search failed, error:', error, { type: 'error' });
 			} 
 		})();
 	}
