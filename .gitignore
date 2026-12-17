@@ -26,3 +26,5 @@ run.sh
 .env.*
 /viite-backend/base/src/main/resources/env.properties
 /.db
+.metals
+/viite-UI/public
