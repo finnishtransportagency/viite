@@ -58,7 +58,7 @@ export const AddUserForm = {
 				if (response && response.success === false) {
 					showToast(response.reason || "Virhe lisättäessä käyttäjää.", { type: 'error' });
 				} else {
-					showToast("Käyttäjä lisätty!", { type: 'success' });
+					showToast("Käyttäjä lisätty", { type: 'success' });
 					if (typeof onUserAdded === 'function') {
 						onUserAdded();
 					}

@@ -145,7 +145,7 @@ const initializeMap = function (models, startupParameters) {
 
 const initializeUI = function (map, startupParameters, layers, tileMaps, models, roadNameCollection) {
 	const mapPluginsContainer = jQuery('#map-plugins');
-	initNotificationBanner();
+	//initNotificationBanner(); // Temp disable since backend changes were lost at some point
 
 	new ScaleBar(map, mapPluginsContainer);
 	new ZoomBox(map, mapPluginsContainer);
