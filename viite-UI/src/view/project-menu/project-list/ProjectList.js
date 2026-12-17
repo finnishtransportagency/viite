@@ -290,7 +290,6 @@ export function ProjectList(options = {}) {
 
 		$container.on('input', '#userNameBox', (e) => { state.filterBox.input = e.target.value; render(); });
 		$container.on('change', '#OldAcceptedProjectsVisibleCheckbox', (e) => { state.onlyActive = !e.target.checked; fetchProjects(); });
-
 	}
 
 	function show() {

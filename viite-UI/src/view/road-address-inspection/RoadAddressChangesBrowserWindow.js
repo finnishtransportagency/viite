@@ -118,7 +118,7 @@ export function RoadAddressChangesBrowserWindow() {
 				return false;
 			}
 		} else {
-			dateElement.setCustomValidity("Päivämäärän tulee olla muodossa pp-kk-vvvv");
+			dateElement.setCustomValidity("Päivämäärän tulee olla muodossa pp.kk.vvvv");
 			return false;
 		}
 	}
@@ -153,7 +153,7 @@ export function RoadAddressChangesBrowserWindow() {
 		// Render selector with id expected by getData()
 		elyEvkSelector = new MultiColumnDropdown({
 			id: 'roadAddrChangesInputEly',
-			placeholder: 'Valitse Elinvoimakeskus / ELY',
+			placeholder: 'Elinvoimakeskus / ELY',
 			width: 240,
 			multiple: true,
 			data: createElyEvkSelectorData()

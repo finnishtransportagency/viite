@@ -59,7 +59,8 @@ export function SearchBox(map) {
 		if (map) {
 			moveMapToCoordinates({
 				lon: result.lon,
-				lat: result.lat
+				lat: result.lat,
+        zoom: 10
 			});
 		}
 	}

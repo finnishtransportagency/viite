@@ -78,6 +78,7 @@ export function RoadAddressBrowserForm() {
 		// Date target selector for changes browser
 		dateTargetSelector = new MultiColumnDropdown({
 			id: 'dateTarget',
+      width: 220,
 			placeholder: 'Valitse rajausperuste',
 			data: {
 				0: {
@@ -92,7 +93,7 @@ export function RoadAddressBrowserForm() {
 		// ELY/EVK selector for address browser (multi-select: several ELY/EVK codes can be searched at once)
 		elyEvkSelector = new MultiColumnDropdown({
 			id: 'roadAddrInputElyEvk',
-			placeholder: 'Valitse Elinvoimakeskus / ELY',
+			placeholder: 'Elinvoimakeskus / ELY',
 			width: 240,
 			multiple: true,
 			data: createElyEvkSelectorData()

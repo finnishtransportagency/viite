@@ -61,7 +61,6 @@ export function MultiColumnDropdown(options) {
   const width = options.width || '100%';
   const data = options.data || {};
   const multiple = Boolean(options.multiple);
-  const showClearButton = options.showClearButton !== false;
   let onChange = options.onChange;
 
   let selectedValues = new Set();
@@ -113,8 +112,6 @@ export function MultiColumnDropdown(options) {
       `;
     }).join('');
 
-    const hasSelection = selectedValues.size > 0;
-
     return `
       <div
         id="${id}"
@@ -123,9 +120,6 @@ export function MultiColumnDropdown(options) {
       >
         <button type="button" class="modern-button">
           <span class="modern-label">${getLabel()}</span>
-          ${hasSelection && showClearButton
-            ? '<span class="modern-clear" title="Tyhjennä valinta">&times;</span>'
-            : ''}
           <img src="images/chevron-down.svg" class="chevron" alt="">
         </button>
 

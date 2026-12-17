@@ -30,7 +30,7 @@ export function getUserGeoLocation() {
     };
 }
 
-export function moveMapToCoordinates({ lon, lat, zoom, animationDuration = 1500 }) {
+export function moveMapToCoordinates({ lon, lat, zoom, animationDuration = 0 }) {
     const view = mapState.map.getView();
 
     view.animate({
