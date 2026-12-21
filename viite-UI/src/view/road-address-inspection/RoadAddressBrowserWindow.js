@@ -3,7 +3,7 @@ import * as ViiteConstants from '@utils/ViiteConstants.js';
 import { ConfirmPopup } from '@components/modals/ConfirmPopup.js';
 import { ModalContainer } from '@components/modals/ModalContainer.js';
 import { Spinner } from '@components/spinner/Spinner.js';
-import { RoadAddressBrowserForm, formatElyEvkValue, getAllElyEvkValues } from './RoadAddressBrowserForm.js';
+import { RoadAddressBrowserForm, formatElyEvkValue } from './RoadAddressBrowserForm.js';
 import { ViiteEnumerations, getAdministrativeClassTextValue } from '@utils/ViiteEnumerations.js';
 import { getDataForRoadAddressBrowser } from '@utils/BackendUtils.js';
 
@@ -259,10 +259,6 @@ export function RoadAddressBrowserWindow() {
 				const otherValues = selectedValues.filter(v => !v.startsWith('ELY_') && !v.startsWith('EVK_'));
 				if (evkValues.length) params.roadMaintainer = evkValues.join(','); // Backend expects EVK as roadMaintainer
 				if (elyValues.length || otherValues.length) params.ely = elyValues.concat(otherValues).join(',');
-			} else {
-				const { elyValues, evkValues } = getAllElyEvkValues();
-				params.ely = elyValues.join(',');
-				params.roadMaintainer = evkValues.join(',');
 			}
 
 			if (roadNumber.value)
@@ -278,7 +274,7 @@ export function RoadAddressBrowserWindow() {
 		roadNumber.setCustomValidity("");
 		roadAddrSituationDate.setCustomValidity("");
 
-		// Road number/parts and ELY/EVK are all optional - an empty selection searches all EVKs.
+		// Road number/parts and ELY/EVK are optional.
 		validateDate(roadAddrSituationDate.value);
 		if (willPassValidations())
 			fetchByTargetValue(createParams());

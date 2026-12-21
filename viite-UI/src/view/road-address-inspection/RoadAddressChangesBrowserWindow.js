@@ -5,7 +5,7 @@ import { Spinner } from '@components/spinner/Spinner.js';
 import * as ViiteConstants from '@utils/ViiteConstants.js';
 import { ViiteEnumerations, getAdministrativeClassTextValue } from '@utils/ViiteEnumerations.js';
 import { dateutil } from '@utils/DateUtils.js';
-import { RoadAddressBrowserForm, createElyEvkSelectorData, formatElyEvkValue, getAllElyEvkValues } from './RoadAddressBrowserForm.js';
+import { RoadAddressBrowserForm, createElyEvkSelectorData, formatElyEvkValue } from './RoadAddressBrowserForm.js';
 import { getDataForRoadAddressChangesBrowser } from '@utils/BackendUtils.js';
 
 function getChangeTypeDisplayText(changeTypeValue) {
@@ -301,10 +301,6 @@ export function RoadAddressChangesBrowserWindow() {
 			}
 			if (evkValues.length) {
 				params.roadMaintainer = evkValues.join(','); // Backend handles evk value as roadMaintainer, so convert evk to that
-			} else if (!elyValues.length) {
-				const allValues = getAllElyEvkValues();
-				params.ely = allValues.elyValues.join(',');
-				params.roadMaintainer = allValues.evkValues.join(',');
 			}
 
 			if (roadNumber.value)
