@@ -8,31 +8,35 @@
 import { ConfirmPopup } from '@components/modals/ConfirmPopup.js';
 import { Spinner } from '@components/spinner/Spinner.js';
 import { ProjectChangeTable } from '@src/view/project-menu/project-change-table/ProjectChangeTable.js';
-import { fetchProjectLinks, clearOnProjectClose as clearProjectLinkLayer } from '@view/map/layers/ProjectLinkLayer.js';
 import { clearLinkPropertyLayer } from '@view/map/layers/LinkPropertyLayer.js';
 import { ViiteEnumerations } from '@utils/ViiteEnumerations.js';
 import { selectLayer } from '@model/ApplicationModel.js';
 import { button } from '@components/button/Button.js';
-import { recalculateAndValidateProject, validateProject } from '@utils/BackendUtils.js';
+import { getProjectLinksById, recalculateAndValidateProject, validateProject } from '@utils/BackendUtils.js';
+import {
+  getAllProjectLinks,
+  getCurrentProject,
+  getPublishableStatus,
+  setAndWriteProjectErrorsToUser,
+  clearRoadAddressProjects,
+  publishProject,
+  getProjectErrors
+} from '@model/ProjectCollection.js';
 
 const changeTableByProjectCollection = new WeakMap();
 
-function getOrCreateProjectChangeTable(projectCollection) {
-	if (!projectCollection) {
-		return null;
-	}
+function getOrCreateProjectChangeTable() {
 
-	let changeTable = changeTableByProjectCollection.get(projectCollection);
+	let changeTable = changeTableByProjectCollection.get();
 	if (!changeTable) {
-		changeTable = new ProjectChangeTable(projectCollection);
-		changeTableByProjectCollection.set(projectCollection, changeTable);
+		changeTable = new ProjectChangeTable();
+		changeTableByProjectCollection.set(changeTable);
 	}
 	return changeTable;
 }
 
 export function ProjectActionMenu(options) {
 	const {
-		projectCollection,
 		map,
 		container = '#menu-container',
 		closeProjectMenu,
@@ -40,7 +44,7 @@ export function ProjectActionMenu(options) {
 		onStateChange
 	} = options;
 	const mainMenu = options.mainMenu;
-	const projectChangeTable = getOrCreateProjectChangeTable(projectCollection);
+	const projectChangeTable = getOrCreateProjectChangeTable();
 
 	const state = Object.assign({
 		hasErrors: false,
@@ -50,7 +54,7 @@ export function ProjectActionMenu(options) {
 		isProjectPublished: false,
 		isSaveInFlight: false,
 		hasUnhandledLinks: true // Assume not ready until the async project-links check resolves.
-	}, initialState);
+	}, initialState, { hasUnhandledLinks: true });
 
 	const config = {
 		coordinates: [],
@@ -79,11 +83,11 @@ export function ProjectActionMenu(options) {
 
 	const evaluateButtonStates = () => {
 		// Sync state with actual project errors before evaluating rules
-		const projectErrors = projectCollection.getProjectErrors ? projectCollection.getProjectErrors() : [];
+		const projectErrors = getProjectErrors();
 		state.hasErrors = projectErrors && projectErrors.length > 0;
 
 		// Check if project is published
-		const currentProject = projectCollection.getCurrentProject();
+		const currentProject = getCurrentProject();
 		const ProjectStatus = ViiteEnumerations.ProjectStatus;
 		state.isProjectPublished = currentProject && currentProject.project && 
         (currentProject.project.statusCode !== ProjectStatus.Incomplete.value && 
@@ -140,7 +144,7 @@ export function ProjectActionMenu(options) {
 		// Refresh error display
 		const $errorContainer = $root.find('#project-errors');
 		if ($errorContainer.length) {
-			const errorsHtml = errorsList(projectCollection);
+			const errorsHtml = errorsList();
 			$errorContainer.html(errorsHtml);
 		}
       
@@ -157,16 +161,29 @@ export function ProjectActionMenu(options) {
 
 	// Update menu state based on whether there are unhandled links in the project
 	const refreshUnhandledLinksState = function () {
-		if (!projectCollection.getProjectLinks) return;
-		projectCollection.getProjectLinks().then(function (links) {
-			const hasUnhandledLinks = !links || links.length === 0 ||
+		const projectId = getCurrentProject()?.project?.id;
+		if (!projectId) {
+			console.error('Cannot check project links without an active project');
+			return;
+		}
+
+		getProjectLinksById(projectId).then(function (links) {
+			if (getCurrentProject()?.project?.id !== projectId) return;
+			if (!Array.isArray(links)) {
+				console.error('Invalid project links response');
+				return;
+			}
+			const hasUnhandledLinks = links.length === 0 ||
 				links.some(link => link.status === ViiteEnumerations.RoadAddressChangeType.NotHandled.value);
 			updateState({ hasUnhandledLinks });
+		}, function (error) {
+			console.error('Failed to check project links:', error);
 		});
 	};
 
 	// This is the function exposed to manage state from outside the file
 	const updateState = function (newState) {
+		if (typeof options.isActive === 'function' && !options.isActive()) return;
 		Object.assign(state, newState); // Merge new state flags into current state
 		evaluateButtonStates();
 		refresh();
@@ -194,7 +211,7 @@ export function ProjectActionMenu(options) {
 		return false;
 	};
 
-	const getProjectErrors = function (projectErrors, links) {
+	const renderProjectErrors = function (projectErrors, links) {
 		let buttonIndex = 0;
 		let errorIndex = 0;
 		let errorLines = '';
@@ -219,7 +236,7 @@ export function ProjectActionMenu(options) {
 					onClick: () => {
 						if (Array.isArray(fixCoords) && fixCoords.length >= 2 && isFinite(fixCoords[0]) && isFinite(fixCoords[1])) {
 							const view = map.getView();
-							view.animate({ center: fixCoords, zoom: Math.max(view.getZoom(), 15), duration: 0 });
+							view.animate({ center: fixCoords, zoom: 12, duration: 0 });
 						} else {
 							new ConfirmPopup('Virheelliset koordinaatit. Ei voida siirtyä kohteeseen.', { type: 'alert', okButtonLbl: 'OK' });
 						}
@@ -261,13 +278,12 @@ export function ProjectActionMenu(options) {
 		return { html: errorLines, coordinates };
 	};
 
-	const errorsList = function (projCollection) {
-		if (!projCollection || !projCollection.getProjectErrors) return '';
-		const projectErrors = projCollection.getProjectErrors();
+	const errorsList = function () {
+		const projectErrors = getProjectErrors();
 
 		if (projectErrors && projectErrors.length > 0) {
-			const links = projCollection.getAll ? projCollection.getAll() : [];
-			const { html, coordinates } = getProjectErrors(projectErrors, links);
+			const links = getAllProjectLinks();
+			const { html, coordinates } = renderProjectErrors(projectErrors, links);
 			config.coordinates = coordinates;
 			return `<label>TARKASTUSILMOITUKSET:</label>
           <div id="projectErrors">${html}</div>`;
@@ -277,7 +293,7 @@ export function ProjectActionMenu(options) {
 	};
 
 	const renderContent = function () {
-		const errorsHtml = errorsList(projectCollection);
+		const errorsHtml = errorsList();
       
 		return `
         <div class="form form-horizontal form-dark">
@@ -289,7 +305,7 @@ export function ProjectActionMenu(options) {
 		evaluateButtonStates();
 		const btns = config.buttonStates;
 
-		const validateBtn = options.canUseDevTools
+  const validateBtn = options.canUseDevTools
 			? button({ id: 'validate-button', label: 'Validoi projekti', className: config.cssClasses.validate, disabled: btns.validate.disabled, title: btns.validate.title, onClick: handleValidateClick })
 			: '';
 
@@ -308,14 +324,13 @@ export function ProjectActionMenu(options) {
 
 	const closeProjectMode = (_changeLayerMode, noSave) => {
 		if (projectChangeTable) { projectChangeTable.hide(); }
-		projectCollection.clearRoadAddressProjects();
+		clearRoadAddressProjects();
 
 		if (typeof closeProjectMenu === 'function') {
 			closeProjectMenu({ noSave: Boolean(noSave) });
 		} else if (mainMenu && typeof mainMenu.setState === 'function') {
 
 			clearLinkPropertyLayer();
-			clearProjectLinkLayer();
 			mainMenu.setState('main');
 			selectLayer('linkProperty', true, noSave);
 		}
@@ -323,14 +338,14 @@ export function ProjectActionMenu(options) {
 
 	const handleRecalculateClick = function () {
 
-		const currentProject = projectCollection.getCurrentProject();
+		const currentProject = getCurrentProject();
 		Spinner.show();
 		$('.validation-warning').remove();
 
 		recalculateAndValidateProject(currentProject.project.id, function (response) {
 			if (response.success) {
-				projectCollection.setAndWriteProjectErrorsToUser(response.validationErrors);
-				const hasErrors = Object.keys(response.validationErrors).length > 0;
+				setAndWriteProjectErrorsToUser(response.validationErrors);
+				const hasErrors = response.validationErrors.length > 0;
           
 				// Update the state based on response
 				updateState({
@@ -338,7 +353,6 @@ export function ProjectActionMenu(options) {
 					recalculated: !hasErrors
 				});
 
-				fetchProjectLinks();
 			} else {
 				new ConfirmPopup(response.errorMessage, {
 					type: 'alert',
@@ -350,7 +364,7 @@ export function ProjectActionMenu(options) {
 	};
 
 	const handleChangesClick = function () {
-		const isPublishable = projectCollection.getPublishableStatus();
+		const isPublishable = getPublishableStatus();
       
 		// Update state to lock recalculate and conditionally unlock send
 		updateState({
@@ -362,7 +376,7 @@ export function ProjectActionMenu(options) {
 	};
 
 	const handleValidateClick = function () {
-		const currentProject = projectCollection.getCurrentProject();
+		const currentProject = getCurrentProject();
 		if (!currentProject || !currentProject.project) {
 			new ConfirmPopup('Ei aktiivista projektia', {
 				type: 'alert',
@@ -378,13 +392,11 @@ export function ProjectActionMenu(options) {
 			Spinner.hide();
         
 			if (response.success) {
-				const validationErrors = response.validationErrors || [];
-				const hasErrors = _.isArray(validationErrors)
-					? validationErrors.length > 0
-					: Object.keys(validationErrors).length > 0;
+				const validationErrors = response.validationErrors;
+				const hasErrors = validationErrors.length > 0;
 
 				// Keep project error state in sync also for empty successful validations.
-				projectCollection.setAndWriteProjectErrorsToUser(validationErrors);
+				setAndWriteProjectErrorsToUser(validationErrors);
           
 				if (!hasErrors) {
 					// Validation passed: allow opening the change table directly.
@@ -408,7 +420,7 @@ export function ProjectActionMenu(options) {
 	const handleSendClick = function () {
 		new ConfirmPopup("Haluatko hyväksyä projektin muutokset osaksi tieosoiteverkkoa?", {
 			successCallback: () => {
-				projectCollection.publishProject({
+				publishProject({
 					onProjectSentSuccess: function () {
 						if (typeof options.onProjectSentSuccess === 'function') {
 							options.onProjectSentSuccess();

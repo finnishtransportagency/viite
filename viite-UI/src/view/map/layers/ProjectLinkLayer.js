@@ -4,7 +4,6 @@
  * Handles link selection, highlighting, and interaction management.
  * @param {Object} map - OpenLayers map instance
  * @param {Object} projectCollection - Project collection manager
- * @param {Object} selectedProjectLinkProperty - Selected project link property manager
  * @returns {Object} Layer with redraw method
  */
 import { ConfirmPopup } from '@components/modals/ConfirmPopup.js';
@@ -12,24 +11,41 @@ import { eventbus } from '@utils/eventbus.js';
 import { ViiteEnumerations } from '@utils/ViiteEnumerations.js';
 import { zoomlevels } from '@utils/ZoomLevels.js';
 import { ProjectLinkStyler } from '@view/map/ProjectLinkStyler.js';
+import { openProjectActionMenu } from '@view/project-menu/ProjectMenu.js';
 import { getNavigation } from '@router.js';
 import { addLayers, clearLayers, drawProjectCalibrationMarkers, toggleLayersVisibility } from './LayerUtils.js';
 import { ProjectLinkMarker } from '../markers/ProjectLinkMarker.js';
 import { CalibrationPoint } from '../markers/CalibrationPointMarker.js';
 import { getSelectedLayer, selectLayer, getRoadVisibility } from '@model/ApplicationModel.js';
+import { 
+  getCurrentProject, getPublishableStatus, getMultiProjectLinks, getAllProjectLinks,
+  setTmpDirty, isDirty, setDirty, fetchProjectLinks as fetchProjectLinksForCollection
+} from '@model/ProjectCollection.js';
+
+import { getSelectedProjectLinks, open, openCtrl, isSelected, clearSelection } from '@model/SelectedProjectLink.js';
 
 let _instance = null;
 
-export function fetchProjectLinks(options = {}) { return _instance.fetchProjectLinks(options); }
 export function openRoadAddressProject(projectSelected) { return _instance.openRoadAddressProject(projectSelected); }
 export function clearOnProjectClose() { return _instance.clearOnProjectClose(); }
 export function discardProjectLinkChanges() { return _instance.discardChanges(); }
 export function highlightProjectLinkLayerFeatures() { return _instance.highlightProjectLinkLayerFeatures(); }
-export function setProjectLinkDiscardChanges(handler) { return _instance.setDiscardChanges(handler); }
 export function lockProjectLinks(ids, linkIds) { return _instance.lockProjectLinks(ids, linkIds); }
 export function unlockProjectLinks() { return _instance.unlockProjectLinks(); }
+export function releaseProjectLinkLocksAfterRefresh() { return _instance.releaseProjectLinkLocksAfterRefresh(); }
+export function clearProjectLinkHighlights() { return _instance.clearProjectLinkHighlights(); }
+export async function fetchProjectLinks(options) {
+	try {
+		return await _instance.fetchProjectLinks(options);
+	} catch (error) {
+		if (error?.statusText !== 'abort') {
+			console.error('Failed to fetch project links:', error);
+		}
+		return false;
+	}
+}
 
-export function initProjectLinkLayer(map, projectCollection, selectedProjectLinkProperty) {
+export function initProjectLinkLayer(map) {
 	const eventListener = _.extend({}, Backbone.Events);
 	const isNotVelhoRouteOverlay = layer => !layer || !layer.get || !layer.get('isVelhoRouteOverlay');
 
@@ -38,9 +54,17 @@ export function initProjectLinkLayer(map, projectCollection, selectedProjectLink
 	const RoadClass = ViiteEnumerations.RoadClass;
 	const lifecycleStatus = ViiteEnumerations.lifecycleStatus;
 	let isActiveLayer = false;
-	let discardChangesHandler = function () {};
+	const discardChanges = function () {
+		setTmpDirty([]);
+		setDirty([]);
+		clearSelection();
+		clearHighlights();
+		openProjectActionMenu();
+	};
 
 	let lockedLinkIds = [];
+	let lockVersion = 0;
+	let releaseLocksOnRefresh = false;
 	const isLocked = function (linkData) {
 		if (!linkData || lockedLinkIds.length === 0) return false;
 		return _.includes(lockedLinkIds, linkData.id) || _.includes(lockedLinkIds, linkData.linkId);
@@ -51,12 +75,21 @@ export function initProjectLinkLayer(map, projectCollection, selectedProjectLink
 
 	const lockProjectLinksInternal = function (ids, linkIds) {
 		lockedLinkIds = (ids || []).concat(linkIds || []);
+		lockVersion++;
+		releaseLocksOnRefresh = false;
 	};
 
 	const unlockProjectLinksInternal = function () {
 		lockedLinkIds = [];
+		lockVersion++;
+		releaseLocksOnRefresh = false;
 		map.getViewport().style.cursor = '';
 		redraw();
+	};
+
+	const releaseProjectLinkLocksAfterRefreshInternal = function () {
+		lockVersion++;
+		releaseLocksOnRefresh = true;
 	};
 
 	const projectLinkStyler = new ProjectLinkStyler();
@@ -141,16 +174,10 @@ export function initProjectLinkLayer(map, projectCollection, selectedProjectLink
 		}
 	};
 
-	const fireDeselectionConfirmation = function (ctrlPressed, selection, clickType) {
+	const fireDeselectionConfirmation = function () {
 		new ConfirmPopup('Haluatko poistaa tien valinnan ja hylätä muutokset?', {
 			successCallback: function () {
-				discardChangesHandler();
-				if (!_.isUndefined(selection)) {
-					if (clickType === 'single')
-						showSingleClickChanges(ctrlPressed, selection);
-					else
-						showDoubleClickChanges(ctrlPressed, selection);
-				}
+				discardChanges();
 			}
 		});
 	};
@@ -200,10 +227,10 @@ export function initProjectLinkLayer(map, projectCollection, selectedProjectLink
 			clearHighlights();
 			addFeaturesToSelection(selectedFeatures);
 
-			if (projectCollection.isDirty()) {
+			if (isDirty()) {
 				fireDeselectionConfirmation(modPressed, selection, 'single');
 			} else {
-				discardChangesHandler();
+				discardChanges();
 				if (!_.isUndefined(selection)) {
 					showSingleClickChanges(modPressed, selection);
 				}
@@ -213,11 +240,11 @@ export function initProjectLinkLayer(map, projectCollection, selectedProjectLink
 	});
 
 	function showSingleClickChanges(ctrlPressed, selection) {
-		if (ctrlPressed && !_.isUndefined(selection) && !_.isUndefined(selectedProjectLinkProperty.get())) {
+		if (ctrlPressed && !_.isUndefined(selection)) {
 			if (canBeAddedToSelection(selection.linkData)) {
 				const clickedId = getSelectedId(selection.linkData);
-				const clickedIds = projectCollection.getMultiProjectLinks(clickedId).filter(id => !isLockedId(id));
-				let selectedLinkIds = _.map(selectedProjectLinkProperty.get(), function (selected) {
+				const clickedIds = getMultiProjectLinks(clickedId).filter(id => !isLockedId(id));
+				let selectedLinkIds = _.map(getSelectedProjectLinks(), function (selected) {
 					return getSelectedId(selected);
 				});
 				if (_.includes(selectedLinkIds, clickedId)) {
@@ -225,31 +252,30 @@ export function initProjectLinkLayer(map, projectCollection, selectedProjectLink
 				} else {
 					selectedLinkIds = _.union(selectedLinkIds, clickedIds);
 				}
-				selectedProjectLinkProperty.openCtrl(selectedLinkIds);
+				openCtrl(selectedLinkIds);
 			}
 			highlightProjectLinkLayerFeaturesInternal();
 			return;
 		}
 
 		// Single click without pending edits replaces selection and resets temporary dirty state.
-		if (!_.isUndefined(selection) && !selectedProjectLinkProperty.isDirty()) {
-			selectedProjectLinkProperty.clean();
-			projectCollection.setTmpDirty([]);
-			projectCollection.setDirty([]);
+		if (!_.isUndefined(selection) && !isDirty()) {
+			setTmpDirty([]);
+			setDirty([]);
 			const selectedId = getSelectedId(selection.linkData);
-			const groupIds = projectCollection.getMultiProjectLinks(selectedId);
+			const groupIds = getMultiProjectLinks(selectedId);
 			const unlockedGroupIds = _.reject(groupIds, isLockedId);
 			if (unlockedGroupIds.length > 0) {
 				if (unlockedGroupIds.length === groupIds.length) {
-					selectedProjectLinkProperty.open(selectedId, true);
+					open(selectedId, true);
 				} else {
-					selectedProjectLinkProperty.openCtrl(unlockedGroupIds);
+					openCtrl(unlockedGroupIds);
 				}
 			}
 			return;
 		}
 
-		discardChangesHandler();
+		discardChanges();
 	}
 
 	const selectDoubleClick = new ol.interaction.Select({
@@ -280,7 +306,7 @@ export function initProjectLinkLayer(map, projectCollection, selectedProjectLink
 			selectDoubleClick.getFeatures().remove(selection);
 			return;
 		}
-		if (!projectCollection.isDirty()) {
+		if (!isDirty()) {
 			showDoubleClickChanges(ctrlPressed, selection);
 		} else {
 			const selectedFeatures = event.deselected.concat(selectSingleClick.getFeatures().getArray());
@@ -292,9 +318,9 @@ export function initProjectLinkLayer(map, projectCollection, selectedProjectLink
 	});
 
 	function showDoubleClickChanges(ctrlPressed, selection) {
-		if (ctrlPressed && !_.isUndefined(selectedProjectLinkProperty.get())) {
+		if (ctrlPressed ) {
 			if (!_.isUndefined(selection) && canBeAddedToSelection(selection.linkData)) {
-				let selectedLinkIds = _.map(selectedProjectLinkProperty.get(), function (selected) {
+				let selectedLinkIds = _.map(getSelectedProjectLinks(), function (selected) {
 					return getSelectedId(selected);
 				});
 				if (_.includes(selectedLinkIds, getSelectedId(selection.linkData))) {
@@ -302,14 +328,14 @@ export function initProjectLinkLayer(map, projectCollection, selectedProjectLink
 				} else {
 					selectedLinkIds = selectedLinkIds.concat(getSelectedId(selection.linkData));
 				}
-				selectedProjectLinkProperty.openCtrl(selectedLinkIds);
+				openCtrl(selectedLinkIds);
 			}
 			highlightProjectLinkLayerFeaturesInternal();
-		} else if (!_.isUndefined(selection) && !selectedProjectLinkProperty.isDirty()) {
-			selectedProjectLinkProperty.clean();
-			projectCollection.setTmpDirty([]);
-			projectCollection.setDirty([]);
-			selectedProjectLinkProperty.open(getSelectedId(selection.linkData));
+		} else if (!_.isUndefined(selection) && !isDirty()) {
+			// clean();
+			setTmpDirty([]);
+			setDirty([]);
+			open(getSelectedId(selection.linkData));
 		}
 	}
 
@@ -317,10 +343,10 @@ export function initProjectLinkLayer(map, projectCollection, selectedProjectLink
 	map.addInteraction(selectDoubleClick);
 
 	function canBeAddedToSelection(selectionData) {
-		if (selectedProjectLinkProperty.get().length === 0) {
+		if (getSelectedProjectLinks().length === 0) {
 			return true;
 		}
-		const currentlySelectedSample = _.head(selectedProjectLinkProperty.get());
+		const currentlySelectedSample = _.head(getSelectedProjectLinks());
 		return selectionData.roadNumber === currentlySelectedSample.roadNumber &&
             selectionData.roadPartNumber === currentlySelectedSample.roadPartNumber &&
             selectionData.trackCode === currentlySelectedSample.trackCode &&
@@ -337,7 +363,7 @@ export function initProjectLinkLayer(map, projectCollection, selectedProjectLink
 			.concat(notHandledProjectLinksLayer.getSource().getFeatures())
 			.concat(terminatedProjectLinkLayer.getSource().getFeatures()), function (feature) {
 			const canIHighlight = (!_.isUndefined(feature.linkData.linkId) || feature.linkData.status === RoadAddressChangeType.Terminated.value
-				? selectedProjectLinkProperty.isSelected(getSelectedId(feature.linkData)) : false);
+				? isSelected(getSelectedId(feature.linkData)) : false);
 			if (canIHighlight) {
 				featuresToHighlight.push(feature);
 			}
@@ -361,7 +387,7 @@ export function initProjectLinkLayer(map, projectCollection, selectedProjectLink
 		if (isActiveLayer) {
 			_.defer(function () {
 				if (!event.originalEvent.ctrlKey &&
-                    selectedProjectLinkProperty.get().length === 0 && zoomlevels.getViewZoom(map) <= 13) {
+                    getSelectedProjectLinks().length === 0 && zoomlevels.getViewZoom(map) <= 13) {
 					map.getView().setZoom(zoomlevels.getViewZoom(map) + 1);
 				}
 			});
@@ -419,17 +445,30 @@ export function initProjectLinkLayer(map, projectCollection, selectedProjectLink
 	}
 
 	const fetchProjectLinksInternal = async function (options = {}) {
+		const requestLockVersion = lockVersion;
+		const releaseLocks = releaseLocksOnRefresh;
 		const boundingBox = _.isUndefined(options.boundingBox) ? map.getView().calculateExtent(map.getSize()).join(',') : options.boundingBox;
 		const zoom = _.isUndefined(options.zoom) ? zoomlevels.getViewZoom(map) + 1 : options.zoom;
 		let projectId = options.projectId;
-		if (_.isUndefined(projectId)) {
-			const currentProject = projectCollection.getCurrentProject();
-			projectId = _.isUndefined(currentProject) ? undefined : currentProject.project.id;
-		}
-		const isPublishable = _.isUndefined(options.isPublishable) ? projectCollection.getPublishableStatus() : options.isPublishable;
+    if (_.isUndefined(projectId)) {
+      const currentProject = getCurrentProject();
+      projectId = currentProject?.project?.id;
+    }
+		const isPublishable = _.isUndefined(options.isPublishable) ? getPublishableStatus() : options.isPublishable;
 
-		await projectCollection.fetch(boundingBox, zoom, projectId, isPublishable);
-		unlockProjectLinks();
+		try {
+			await fetchProjectLinksForCollection(boundingBox, zoom, projectId, isPublishable);
+		} catch (error) {
+			if (releaseLocks && requestLockVersion === lockVersion && error?.statusText !== 'abort') {
+				new ConfirmPopup('Muutokset tallennettiin, mutta projektilinkkien päivitys epäonnistui. Päivitä linkit liikuttamalla karttaa.', { type: 'alert' });
+			}
+			throw error;
+		}
+		if (releaseLocks && requestLockVersion === lockVersion) {
+			unlockProjectLinksInternal();
+		} else {
+			redraw();
+		}
 	};
 
 	/**
@@ -451,10 +490,10 @@ export function initProjectLinkLayer(map, projectCollection, selectedProjectLink
 
 		clearLayers(layers);
 		removeSelectInteractions();
-		const cachedMarker = new ProjectLinkMarker(selectedProjectLinkProperty);
+		const cachedMarker = new ProjectLinkMarker();
 
 		if (getSelectedLayer() === 'roadAddressProject') {
-			const [linksWithNoRoadNumber, linksWithRoadNumber] = _.partition(projectCollection.getAll(), function (projectRoad) {
+			const [linksWithNoRoadNumber, linksWithRoadNumber] = _.partition(getAllProjectLinks(), function (projectRoad) {
 				return projectRoad.roadNumber === 0;
 			});
 
@@ -563,18 +602,19 @@ export function initProjectLinkLayer(map, projectCollection, selectedProjectLink
 		fetchProjectLinks: fetchProjectLinksInternal,
 		openRoadAddressProject: openRoadAddressProjectInternal,
 		clearOnProjectClose: function () {
+			lockedLinkIds = [];
+			lockVersion++;
+			releaseLocksOnRefresh = false;
 			clearHighlights();
 			clearLayers(layers);
 		},
-		discardChanges: function () { discardChangesHandler(); },
-		setDiscardChanges: function (handler) {
-			discardChangesHandler = typeof handler === 'function' ? handler : function () {};
-		},
+		discardChanges: discardChanges,
 		highlightProjectLinkLayerFeatures: highlightProjectLinkLayerFeaturesInternal,
 		lockProjectLinks: lockProjectLinksInternal,
 		unlockProjectLinks: unlockProjectLinksInternal,
+		releaseProjectLinkLocksAfterRefresh: releaseProjectLinkLocksAfterRefreshInternal,
 		hide: hideLayer,
-		clearHighlights: clearHighlights,
+		clearProjectLinkHighlights: clearHighlights,
 		setVisible: setVisible,
 		updateRoadVisibility: updateRoadVisibility
 	};

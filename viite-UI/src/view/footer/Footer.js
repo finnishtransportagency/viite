@@ -1,9 +1,9 @@
 import { checkbox } from '@components/checkbox/Checkbox.js';
 import { button } from '@components/button/Button.js';
-import { toggleRoadVisibility } from '@model/ApplicationModel.js';
 import { getVelhoDetourRoutes, getVelhoSpecialTransportRoutes } from '@utils/BackendUtils.js';
 import { formatCoordinatePair } from '@utils/CoordinateFormatter.js';
 import { showToast } from '@components/toast/Toast.js';
+import { getRoadVisibility, setRoadVisibility } from '@model/ApplicationModel.js';
 
 /* Contains following elements:
 - TileMapSelector: A set of buttons used for selecting which map background to show
@@ -83,9 +83,9 @@ function renderTileMapSelector(container, linkPropertyLayer, projectLinkLayer, t
 		{
 			id: 'roadsVisible',
 			label: 'Tieosoiteverkko',
-			checked: true,
-			onChange() {
-				toggleRoadVisibility();
+			checked: getRoadVisibility(),
+			onChange(checked) {
+				setRoadVisibility(checked);
 				linkPropertyLayer.updateRoadVisibility();
 				projectLinkLayer.updateRoadVisibility();
 			}

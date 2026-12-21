@@ -2,8 +2,9 @@
 import { ViiteEnumerations } from '@utils/ViiteEnumerations.js';
 import { ConfirmPopup } from '@components/modals/ConfirmPopup.js';
 import { getChangeTable } from '@utils/BackendUtils.js';
+import { getCurrentProject } from '@model/ProjectCollection.js';
 
-export function ProjectChangeTable(projectCollection) {
+export function ProjectChangeTable() {
 
 	let changeTableOpen = false;
 	let currentValidations = {};
@@ -170,7 +171,7 @@ export function ProjectChangeTable(projectCollection) {
 	}
 
 	function getChanges() {
-		const currentProject = projectCollection.getCurrentProject();
+		const currentProject = getCurrentProject();
 		getChangeTable(currentProject.project.id, function (changeData) {
 			latestChangeData = changeData;
 			const source = changeTable.find('[id=label-source-btn]');
@@ -310,7 +311,7 @@ export function ProjectChangeTable(projectCollection) {
       `));
 		}
 
-		const currentProject = projectCollection.getCurrentProject();
+		const currentProject = getCurrentProject();
 		const shouldClearValidations = changeTable.css('display') === "block" &&
         currentProject.project.statusCode === ProjectStatus.Incomplete.value &&
         !hasLengthMismatch &&

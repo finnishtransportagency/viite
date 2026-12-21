@@ -10,7 +10,7 @@
 import { ViiteEnumerations } from '@utils/ViiteEnumerations.js';
 import { zoomlevels } from '@utils/ZoomLevels.js';
 import { redrawLinkPropertyLayer, highlightReservedRoads } from '@view/map/layers/LinkPropertyLayer.js';
-import { getNodesAndJunctions, getProjectLinks, getRoadLinks, getRoadLinksOfWholeRoadPart } from '@utils/BackendUtils.js';
+import { getNodesAndJunctions, getReservedProjectLinks, getRoadLinks, getRoadLinksOfWholeRoadPart } from '@utils/BackendUtils.js';
 
 const RoadLinkModel = function (data) {
 	const getData = function () {
@@ -144,7 +144,7 @@ export function RoadCollection() {
 		}
 	};
 
-	function getAll() {
+	function getAllRoadLinks() {
 		return _.map(roadLinks(), function (roadLink) {
 			return roadLink.getData();
 		});
@@ -209,11 +209,11 @@ export function RoadCollection() {
 	}
 
 	function findReservedProjectLinks(boundingBox, zoomLevel, projectId) {
-		getProjectLinks({
+		getReservedProjectLinks({
 			boundingBox: boundingBox,
 			zoom: zoomLevel,
 			projectId: projectId
-		}, function (fetchedLinks) {
+		}).then(function (fetchedLinks) {
 			const projectLinks = _.chain(fetchedLinks).flatten().filter(function (link) {
 				return link.status === RoadAddressChangeType.NotHandled.value ||
               link.status === RoadAddressChangeType.New.value ||
@@ -234,6 +234,10 @@ export function RoadCollection() {
 				return feature;
 			});
 			highlightReservedRoads(projectLinkFeatures);
+		}, function (error) {
+			if (error.statusText !== 'abort') {
+				console.error('Failed to fetch reserved project links:', error);
+			}
 		});
 	}
 
@@ -241,7 +245,7 @@ export function RoadCollection() {
 		fetch: fetch,
 		fetchWholeRoadPart: fetchWholeRoadPart,
 		fetchWithNodes: fetchWithNodes,
-		getAll: getAll,
+		getAllRoadLinks: getAllRoadLinks,
 		setClickedLinearLocationId: setClickedLinearLocationId,
 		getByLinkId: getByLinkId,
 		getByRoadPartAndAddr: getByRoadPartAndAddr,

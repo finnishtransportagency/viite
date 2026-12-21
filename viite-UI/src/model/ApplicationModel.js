@@ -5,24 +5,18 @@ import { eventbus } from "@utils/eventbus.js";
 
 const state = {
 	selectedLayer: undefined,
+	roadsVisibility: true,
 	sessionUsername: "",
 	sessionUserRoles: "",
-	roadsVisibility: true,
-
-	appContext: {
-		startupParameters: undefined,
-		selectedProjectLinkProperty: undefined,
-		projectLinkLayer: undefined,
-		mainMenu: undefined
-	}
+  startupParameters: undefined
 };
-
-function toggleRoadVisibility() {
-	state.roadsVisibility = !state.roadsVisibility;
-}
 
 function getRoadVisibility() {
 	return state.roadsVisibility;
+}
+
+function setRoadVisibility(visible) {
+	state.roadsVisibility = visible;
 }
 
 function getSelectedLayer() {
@@ -43,11 +37,11 @@ function setUserData(userData) {
 }
 
 function setStartupParameters(startupParameters) {
-	state.appContext.startupParameters = startupParameters;
+	state.startupParameters = startupParameters;
 }
 
 function getStartupParameters() {
-	return state.appContext.startupParameters;
+	return state.startupParameters;
 }
 
 function selectLayer(layer, toggleStart) {
@@ -61,7 +55,7 @@ function selectLayer(layer, toggleStart) {
 
 export {
 	getRoadVisibility,
-	toggleRoadVisibility,
+	setRoadVisibility,
 	selectLayer,
 	getSelectedLayer,
 	getSessionUsername,

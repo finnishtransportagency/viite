@@ -344,7 +344,7 @@ export function initLinkPropertyLayer(map, roadLayer, selectedLinkProperty, road
 		removeSelectInteractions();
 		clearLayers([roadLayer.layer, underConstructionRoadLayer, unAddressedRoadLayer, directionMarkerLayer, selectedDirectionMarkerLayer, calibrationPointLayer, selectedRoadLayer]);
 
-		const allRoadLinks = roadCollection.getAll();
+		const allRoadLinks = roadCollection.getAllRoadLinks();
 		const [roadLinksWithoutRoadNumber, roadLinksWithRoadNumber] = _.partition(allRoadLinks, function (roadLink) {
 			return roadLink.roadNumber === 0;
 		});

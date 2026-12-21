@@ -6,6 +6,7 @@ import { selectLayer } from '@model/ApplicationModel.js';
 import { refreshRoadLayer } from '@view/map/layers/RoadLayer.js';
 import { eventbus } from '@utils/eventbus.js';
 import { getProjectLinkByLinkId, getRoadAddressByLinkId, getRoadLinkByMmlId, getRoadLinkByMtkId } from '@utils/BackendUtils.js';
+import { startProject } from '@model/ProjectCollection.js';
 
 const LAYER_LINK_PROPERTY = 'linkProperty';
 const LAYER_ROAD_ADDRESS_PROJECT = 'roadAddressProject';
@@ -93,7 +94,7 @@ export function initNavigation({ map, models }) {
 
 		roadAddressProject(projectId) {
 			selectLayer(LAYER_ROAD_ADDRESS_PROJECT);
-			models.projectCollection.startProject(Number(projectId));
+			startProject(Number(projectId));
 		},
 
 		nodePointTemplate(id) {

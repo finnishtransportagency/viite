@@ -148,20 +148,23 @@ export const getNodesAndJunctions = _.throttle(function (params, callback) {
 	});
 }, REQUEST_THROTTLE_MS);
 
-export const getProjectLinks = createCallbackRequestor(function (params) {
+function projectLinkRequestParameters(params) {
 	const zoom = params.zoom;
 	const boundingBox = params.boundingBox;
 	const projectId = params.projectId;
 	return {
 		url: 'api/viite/project/roadlinks?zoom=' + zoom + '&bbox=' + boundingBox + '&id=' + projectId
 	};
-});
+}
 
-export const getProjectLinksById = _.throttle(function (projectId, callback) {
+export const getProjectLinks = latestResponseRequestor(projectLinkRequestParameters);
+export const getReservedProjectLinks = latestResponseRequestor(projectLinkRequestParameters);
+
+export function getProjectLinksById(projectId, callback) {
 	return $.getJSON('api/viite/project/links/' + projectId, function (data) {
 		return _.isFunction(callback) && callback(data);
 	});
-}, REQUEST_THROTTLE_MS);
+}
 
 export const revertChangesRoadlink = _.throttle(function (data, success, errorCallback) {
 	$.ajax({

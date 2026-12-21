@@ -18,7 +18,7 @@ import { MapView } from '@view/map/MapView.js';
 import { SearchPanel } from '@view/search-panel/SearchPanel.js';
 import { NodeCollection } from '@model/NodeCollection.js';
 import { initNodeLayer } from '@view/map/layers/NodeLayer.js';
-import { ProjectCollection } from '@model/ProjectCollection.js';
+import { initProjectCollection } from '@model/ProjectCollection.js';
 import { initProjectLinkLayer } from '@view/map/layers/ProjectLinkLayer.js';
 import { RoadCollection } from '@model/RoadCollection.js';
 import { initRoadLayer, refreshRoadLayer } from '@view/map/layers/RoadLayer.js';
@@ -26,7 +26,6 @@ import { RoadNameCollection } from '@model/RoadNameCollection.js';
 import { ScaleBar } from '@view/map/markers/ScaleBar.js';
 import { SelectedLinkProperty } from '@model/SelectedLinkProperty.js';
 import { SelectedNodesAndJunctions } from '@model/SelectedNodesAndJunctions.js';
-import { SelectedProjectLink } from '@model/SelectedProjectLink.js';
 import { TileMapCollection } from '@model/TileMapCollection.js';
 import { ZoomBox } from '@view/map/markers/ZoomBox.js';
 import { Environment } from '@utils/EnvironmentUtils.js';
@@ -43,10 +42,9 @@ export function startApplication() {
 		setStartupParameters(startupParameters);
 
 		const roadCollection = new RoadCollection();
-		const projectCollection = new ProjectCollection(backend, startupParameters);
+		const projectCollection = initProjectCollection(backend);
 		const roadNameCollection = new RoadNameCollection();
 		const selectedLinkProperty = new SelectedLinkProperty(roadCollection);
-		const selectedProjectLinkProperty = new SelectedProjectLink(projectCollection);
 		const nodeCollection = new NodeCollection();
 		const selectedNodesAndJunctions = new SelectedNodesAndJunctions(nodeCollection);
 		nodeCollection.setSelectedNodesAndJunctions(selectedNodesAndJunctions);
@@ -55,7 +53,6 @@ export function startApplication() {
 			roadCollection: roadCollection,
 			projectCollection: projectCollection,
 			selectedLinkProperty: selectedLinkProperty,
-			selectedProjectLinkProperty: selectedProjectLinkProperty,
 			nodeCollection: nodeCollection,
 			selectedNodesAndJunctions: selectedNodesAndJunctions
 		};
@@ -120,7 +117,7 @@ const createOpenLayersMap = function (startupParameters, layers) {
 
 const createMapLayers = function (map, models) {
 	const roadLayer = initRoadLayer(map);
-	const projectLinkLayer = initProjectLinkLayer(map, models.projectCollection, models.selectedProjectLinkProperty);
+	const projectLinkLayer = initProjectLinkLayer(map);
 	const linkPropertyLayer = initLinkPropertyLayer(map, roadLayer, models.selectedLinkProperty, models.roadCollection);
 	const nodeLayer = initNodeLayer(map, roadLayer, models.selectedNodesAndJunctions, models.nodeCollection, models.roadCollection);
 
@@ -157,7 +154,6 @@ const initializeUI = function (map, startupParameters, layers, tileMaps, models,
 		selectedLinkProperty: models.selectedLinkProperty,
 		projectCollection: models.projectCollection,
 		map: map,
-		selectedProjectLinkProperty: models.selectedProjectLinkProperty,
 		projectLinkLayer: models.projectLinkLayer,
 		roadNameCollection: roadNameCollection,
 		models: models

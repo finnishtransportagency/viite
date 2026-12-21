@@ -13,19 +13,19 @@ import { showToast } from '@components/toast/Toast.js';
 import { ValidationUtils } from './ValidationUtils.js';
 import { ViiteEnumerations } from '@utils/ViiteEnumerations.js';
 import { selectLayer } from '@model/ApplicationModel.js';
-import { getNavigation } from '@router.js';
 import { fetchProjectLinks, openRoadAddressProject } from '@view/map/layers/ProjectLinkLayer.js';
 import { refreshRoadLayer } from '@view/map/layers/RoadLayer.js';
+import { getCurrentProject, createProject, saveProject, deleteProject, checkIfReserved, getReservedParts, getFormedParts, setReservedParts, setFormedParts, getRoadAddressesFromFormedRoadPart } from '@model/ProjectCollection.js';
 
 export function ProjectDetailsForm(callbacks = {}) {
 	let startDatePicker = null;
-	const projectCollection = callbacks.projectCollection;
 	const map = callbacks.map;
     
 	// Track unsaved changes state
-	let hasUnsavedChanges = false;
+	let projectHasUnsavedChanges = false;
 	let projectValidationFailedHandler = null;
 	let projectFailedHandler = null;
+	let formProject = null;
 
 	const deleteRoadPartButton = function (roadNumber, roadPartNumber, selector) {
 		return `
@@ -93,8 +93,8 @@ export function ProjectDetailsForm(callbacks = {}) {
 	};
 
 	const renderForm = function (project, isNewProject, reservedRoadsHtml, formedRoadsHtml) {
-		const createdString = isNewProject ? '-' : `${project.createdBy} ${project.startDate}`;
-		const modifiedString = isNewProject ? '-' : `${project.modifiedBy} ${project.dateModified}`;
+		const createdAt = isNewProject ? '-' : `${project.createdBy} ${project.startDate}`;
+		const modifiedAt = isNewProject ? '-' : `${project.modifiedBy} ${project.dateModified}`;
 		if (startDatePicker) startDatePicker.destroy();
 		startDatePicker = new DatePicker({
 			id: 'projectStartDate',
@@ -123,7 +123,7 @@ export function ProjectDetailsForm(callbacks = {}) {
               ${numberInput('losa', 3)}
             </div>
 
-            ${button({ id: 'reserve-button', label: 'Varaa', className: 'btn-primary btn-reserve', disabled: true, onClick: () => {} })}
+            ${button({ id: 'reserve-button', label: 'Varaa', className: 'btn-primary btn-reserve', disabled: true, onClick: () => reserveRoadForProject(project) })}
           </div>
         `;
 		};
@@ -156,8 +156,8 @@ export function ProjectDetailsForm(callbacks = {}) {
         <div class="form-dark">
 
           <div class="metadata-container">
-            <p>Lisätty järjestelmään : ${createdString}</p>
-            <p>Muokattu viimeksi : ${modifiedString}</p>
+            <p>Lisätty järjestelmään : ${createdAt}</p>
+            <p>Muokattu viimeksi : ${modifiedAt}</p>
           </div>
 
           ${metadataForm(project)}
@@ -178,15 +178,15 @@ export function ProjectDetailsForm(callbacks = {}) {
 		const isFormIncomplete = !(project && project.name && project.startDate);
 		const isNewProject = project.name === '';
 		const isProjectNotEditable = !isProjectEditable(project) && !isNewProject;
-		const isSaveDisabled = isProjectPublished || isFormIncomplete || !hasUnsavedChanges || isProjectNotEditable;
+		const isSaveDisabled = isProjectPublished || isFormIncomplete || !projectHasUnsavedChanges || isProjectNotEditable;
 		const showDelete = !isNewProject && ![ProjectStatus.Accepted.value, ProjectStatus.InUpdateQueue.value, ProjectStatus.UpdatingToRoadNetwork.value].includes(project.statusCode);
 		const actionButton = (isNewProject || !isEditMode)
 			? button({ id: 'generalNext', label: 'Jatka toimenpiteisiin', className: 'save btn-primary btn-save action-button', disabled: isFormIncomplete, onClick: () => handleActionButtonClick(project) })
 			: button({ id: 'saveProject', label: 'Tallenna', className: 'save btn-primary btn-save action-button', disabled: isSaveDisabled, onClick: () => handleActionButtonClick(project) });
       
 		const cancelButton = (isNewProject || !isEditMode)
-			? button({ id: 'saveAndCancelDialogue', label: 'Poistu', className: 'cancel btn-cancel', onClick: () => {} })
-			: button({ id: 'cancelEdit', label: 'Peruuta', className: 'cancel btn-cancel', disabled: true, onClick: () => {} });
+			? button({ id: 'saveAndCancelDialogue', label: 'Poistu', className: 'cancel btn-cancel', onClick: () => { exitToMainMenu(project); } })
+			: button({ id: 'cancelEdit', label: 'Peruuta', className: 'cancel btn-cancel', onClick: () => { cancelEdit(project); } });
       
 		return `
         <div class="footer-project-details ${!showDelete ? 'no-delete' : ''}" id="actionButtons">
@@ -197,6 +197,86 @@ export function ProjectDetailsForm(callbacks = {}) {
           </div>
         </div>`;
 	};
+
+  const confirmUnsavedChanges = function (onContinue, project) {
+    if (!projectHasUnsavedChanges) {
+      onContinue();
+      return;
+    }
+
+    new ConfirmPopup('Haluatko tallentaa tekemäsi muutokset?', {
+      successCallback: function () {
+        const projectData = { ...project };
+
+        projectData.name = document.getElementById('nimi').value;
+        projectData.startDate = document.getElementById('projectStartDate').value;
+        projectData.additionalInfo = document.getElementById('lisatiedot').value;
+
+        if (!projectData.name || !projectData.startDate) {
+          new ConfirmPopup('Nimi ja alkupäivämäärä ovat pakollisia tietoja.', {
+            type: 'alert',
+            okButtonLbl: 'OK'
+          });
+          return;
+        }
+
+        const dateValidationMessage = getDateValidationMessage(projectData.startDate);
+        if (dateValidationMessage) {
+          showToast(dateValidationMessage, { type: 'warning' });
+          return;
+        }
+
+        const formData = [
+          { value: projectData.name },
+          { value: projectData.startDate },
+          { value: projectData.additionalInfo }
+        ];
+
+        const onProjectSaved = function (result) {
+          Spinner.hide();
+
+          if (!(result && result.success)) {
+            new ConfirmPopup(getBackendErrorMessage(result, 'Projektin tallennus epäonnistui.'), {
+              type: 'alert',
+              okButtonLbl: 'OK'
+            });
+            return;
+          }
+
+          markAsSaved();
+
+          const currentProjectState = getCurrentProject && getCurrentProject();
+          const latestProject = result.project || (currentProjectState && currentProjectState.project) || projectData;
+
+          onContinue(latestProject);
+        };
+
+        Spinner.show();
+        const save = projectData.id ? saveProject : createProject;
+        save(formData, map ? map.getView().getResolution() : null, {
+          onProjectSaved,
+          onProjectValidationFailed: projectValidationFailedHandler,
+          onProjectFailed: projectFailedHandler
+        });
+      },
+      closeCallback: onContinue
+    });
+  };
+
+  const cancelEdit = function (project) {
+    confirmUnsavedChanges(function (savedProject) {
+      if (typeof callbacks.continueToActions === 'function') {
+        callbacks.continueToActions({ project: savedProject || project });
+      }
+    }, project);
+  };
+
+  const exitToMainMenu = function () {
+    confirmUnsavedChanges(function () {
+      selectLayer('linkProperty', true, false);
+      callbacks.closeProjectMenu();
+    }, formProject);
+  };
 
 	const updateReserveButtonState = function () {
 		const $reservationContainer = $('.reservation-container');
@@ -255,20 +335,16 @@ export function ProjectDetailsForm(callbacks = {}) {
 	};
 
 	const updateSaveButtonState = function (projectData) {
-		const shouldDisable = isPublishedProject(projectData) || isProjectFormIncomplete() || !hasUnsavedChanges;
+		const shouldDisable = isPublishedProject(projectData) || isProjectFormIncomplete() || !projectHasUnsavedChanges;
 		$('#saveProject').prop('disabled', shouldDisable);
 	};
     
 	const markAsChanged = function() {
-		hasUnsavedChanges = true;
+		projectHasUnsavedChanges = true;
 	};
     
 	const markAsSaved = function() {
-		hasUnsavedChanges = false;
-	};
-    
-	const getUnsavedChangesState = function() {
-		return hasUnsavedChanges;
+		projectHasUnsavedChanges = false;
 	};
 
 	const getDateValidationMessage = function(dateValue) {
@@ -281,23 +357,6 @@ export function ProjectDetailsForm(callbacks = {}) {
 		if (typeof result === 'string') return result;
 		if (result.errorMessage) return result.errorMessage;
 		return fallback;
-	};
-
-	const navigateToActionMenu = function(projectData) {
-		if (typeof callbacks.continueToActions === 'function') {
-			callbacks.continueToActions({ project: projectData });
-		}
-	};
-
-	const navigateToRootUrl = function () {
-		if (typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function') {
-			window.setTimeout(function () {
-				window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
-				if (typeof Backbone !== 'undefined' && Backbone.history) {
-					Backbone.history.fragment = '';
-				}
-			}, 0);
-		}
 	};
 
 	// Handles clicks on the 'generalNext'/'saveProject' action button (bound via button()'s onClick).
@@ -359,7 +418,7 @@ export function ProjectDetailsForm(callbacks = {}) {
 			if (result && result.success) {
 				markAsSaved();
 
-				const currentProjectState = projectCollection.getCurrentProject ? projectCollection.getCurrentProject() : null;
+				const currentProjectState = getCurrentProject();
 				const savedProject = result.project || (currentProjectState && currentProjectState.project) || projectData;
 
 				projectData.id = savedProject.id || projectData.id;
@@ -390,14 +449,14 @@ export function ProjectDetailsForm(callbacks = {}) {
 
 		if (!projectData.id || projectData.id === 0) {
 			// Create new project
-			projectCollection.createProject(formData, map ? map.getView().getResolution() : null, {
+			createProject(formData, map ? map.getView().getResolution() : null, {
 				onProjectSaved,
 				onProjectValidationFailed: projectValidationFailedHandler,
 				onProjectFailed: projectFailedHandler
 			});
 		} else {
 			// Save existing project
-			projectCollection.saveProject(formData, map ? map.getView().getResolution() : null, {
+			saveProject(formData, map ? map.getView().getResolution() : null, {
 				onProjectSaved,
 				onProjectValidationFailed: projectValidationFailedHandler,
 				onProjectFailed: projectFailedHandler
@@ -405,8 +464,9 @@ export function ProjectDetailsForm(callbacks = {}) {
 		}
 	};
 
-	const bindEvents = function (project, projCollection, currentProject) {
+	const bindEvents = function (project) {
 		const projectData = project || { name: '', startDate: '', additionalInfo: '', id: null };
+		formProject = projectData;
 		markAsSaved();
 		// Disable form inputs if project is not editable (status codes other than 0 or 1)
 		const isNewProject = projectData.name === '';
@@ -465,116 +525,12 @@ export function ProjectDetailsForm(callbacks = {}) {
 			});
 		};
 
-		if (projCollection && currentProject) {
-			bindReservationHandler(projCollection, currentProject);
-			bindDeleteRoadPartHandlers(projCollection, currentProject);
-		}
-
-		$('#saveAndCancelDialogue, #cancelEdit').off('click').on('click', function() {
-			const isEditCancel = $(this).attr('id') === 'cancelEdit';
-			const returnToActions = function(savedProject) {
-				const targetProject = savedProject || (projectCollection.getCurrentProject() && projectCollection.getCurrentProject().project) || projectData;
-				navigateToActionMenu(targetProject);
-			};
-
-			if (getUnsavedChangesState()) {
-				new ConfirmPopup('Haluatko tallentaa tekemäsi muutokset?', {
-					successCallback: function () {
-						// Save the project before closing
-						projectData.name = $('#nimi').val();
-						projectData.startDate = $('#projectStartDate').val();
-						projectData.additionalInfo = $('#lisatiedot').val();
-
-						const dateValidationMessage = getDateValidationMessage(projectData.startDate);
-						if (dateValidationMessage) {
-							showToast(dateValidationMessage, { type: 'warning' });
-							return;
-						}
-
-						const formData = [
-							{ value: projectData.name },
-							{ value: projectData.startDate },
-							{ value: projectData.additionalInfo }
-						];
-
-						const onProjectSaved = function(result) {
-							Spinner.hide();
-
-							if (!(result && result.success)) {
-								new ConfirmPopup(getBackendErrorMessage(result, 'Projektin tallennus epäonnistui.'), {
-									type: 'alert',
-									okButtonLbl: 'OK'
-								});
-								return;
-							}
-
-							markAsSaved();
-
-							const currentProjectState = projectCollection.getCurrentProject && projectCollection.getCurrentProject();
-							const latestProject = result.project || (currentProjectState && currentProjectState.project) || projectData;
-
-							if (!isEditCancel) {
-								selectLayer('linkProperty', true, false);
-								callbacks.closeProjectMenu();
-								navigateToRootUrl();
-								return;
-							}
-
-							if (latestProject) {
-								openRoadAddressProject(latestProject);
-							}
-
-							if (result.projectAddresses && latestProject) {
-								getNavigation().navigateToSelectedProject(result.projectAddresses.linkId, latestProject);
-							}
-							selectLayer('roadAddressProject', true, false);
-							returnToActions(latestProject);
-						};
-
-						if (!currentProject.id || currentProject.id === 0) {
-							projectCollection.createProject(formData, map ? map.getView().getResolution() : null, {
-								onProjectSaved,
-								onProjectValidationFailed: projectValidationFailedHandler,
-								onProjectFailed: projectFailedHandler
-							});
-						} else {
-							projectCollection.saveProject(formData, map ? map.getView().getResolution() : null, {
-								onProjectSaved,
-								onProjectValidationFailed: projectValidationFailedHandler,
-								onProjectFailed: projectFailedHandler
-							});
-						}
-
-					},
-					closeCallback: function () {
-            
-						if (isEditCancel) {
-							selectLayer('roadAddressProject', true, false);
-							returnToActions();
-							return;
-						}
-
-						callbacks.closeProjectMenu();
-						navigateToRootUrl();
-					}
-				});
-			} else {
-				if (isEditCancel) {
-					selectLayer('roadAddressProject', true, false);
-					returnToActions();
-					return;
-				}
-
-				// No unsaved changes, close directly - reset layer to default
-				callbacks.closeProjectMenu();
-				navigateToRootUrl();
-			}
-		});
+		bindDeleteRoadPartHandlers(projectData);
 
 		$('#deleteProjectSpan').off('click').on('click', function() {
 			new ConfirmPopup('Haluatko varmasti poistaa tämän projektin?', {
 				successCallback: function () {
-					projectCollection.deleteProject(projectData.id);
+					deleteProject(projectData.id);
 					// Reset layer to default after project deletion
 					selectLayer('linkProperty', true, false);
 					callbacks.closeProjectMenu();
@@ -583,49 +539,46 @@ export function ProjectDetailsForm(callbacks = {}) {
 		});
 	};
 
-	const bindReservationHandler = function (projCollection, currentProject) {
-		$('#reserve-button').off('click').on('click', function () {
-			const roadNumber = $('#tie').val() || '';
-			const startPart = $('#aosa').val() || '';
-			const endPart = $('#losa').val() || '';
-			const projectDate = $('#projectStartDate').val() || '';
-			const projectId = (currentProject && currentProject.id) ? currentProject.id : 0;
+	const reserveRoadForProject = function (currentProject) {
+		const roadNumber = $('#tie').val() || '';
+		const startPart = $('#aosa').val() || '';
+		const endPart = $('#losa').val() || '';
+		const projectDate = $('#projectStartDate').val() || '';
+		const projectId = (currentProject && currentProject.id) ? currentProject.id : 0;
 
-			projCollection.checkIfReserved({
-				projectId,
-				projectDate,
-				roadNumber,
-				startPart,
-				endPart
-			}, {
-				onProjectValidationSucceed: function () {
-					$('#tie, #aosa, #losa').val('');
-					$('#reservedRoads').html(roadPartList(projCollection.getReservedParts(), 'reserved'));
-					if ($('#newReservedRoads').length) {
-						$('#newReservedRoads').html(roadPartList(projCollection.getFormedParts(), 'formed'));
-					}
-					updateReserveButtonState();
-					markAsChanged();
-					updateSaveButtonState(currentProject);
-				},
-				onProjectValidationFailed: function (error) {
-					projectValidationFailedHandler(error);
+		checkIfReserved({
+			projectId,
+			projectDate,
+			roadNumber,
+			startPart,
+			endPart
+		}, {
+			onProjectValidationSucceed: function () {
+				$('#tie, #aosa, #losa').val('');
+				$('#reservedRoads').html(roadPartList(getReservedParts(), 'reserved'));
+				if ($('#newReservedRoads').length) {
+					$('#newReservedRoads').html(roadPartList(getFormedParts(), 'formed'));
 				}
-			});
-			return false;
+				updateReserveButtonState();
+				markAsChanged();
+				updateSaveButtonState(currentProject);
+			},
+			onProjectValidationFailed: function (error) {
+				projectValidationFailedHandler(error);
+			}
 		});
 	};
 
-	const bindDeleteRoadPartHandlers = function (projCollection, currentProject) {
+	const bindDeleteRoadPartHandlers = function (currentProject) {
 
 		const canDeleteRoadParts = function () {
 			const ProjectStatus = ViiteEnumerations.ProjectStatus;
-			const editableStatus = [ProjectStatus.Incomplete.value, ProjectStatus.Unknown.value];
-			return _.isUndefined(currentProject) || editableStatus.includes(currentProject.statusCode);
+			const editableStatus = [ProjectStatus.ErrorInViite.value, ProjectStatus.Incomplete.value, ProjectStatus.Unknown.value];
+			return !currentProject.id || editableStatus.includes(currentProject.statusCode);
 		};
 
 		const removeRenumberedPart = function (roadNumber, roadPartNumber) {
-			projCollection.setFormedParts(_.filter(projCollection.getFormedParts(), function (part) {
+			setFormedParts(_.filter(getFormedParts(), function (part) {
 				let reNumberedPart = false;
 				if (part.roadAddresses) {
 					for (let i = 0; i < part.roadAddresses.length; ++i) {
@@ -645,29 +598,29 @@ export function ProjectDetailsForm(callbacks = {}) {
 			markAsChanged();
         
 			// Recursively remove formed parts tied to this road part
-			_.each(projCollection.getRoadAddressesFromFormedRoadPart(roadNumber, roadPartNumber), function (roadAddresses) {
+			_.each(getRoadAddressesFromFormedRoadPart(roadNumber.toString(), roadPartNumber.toString()), function (roadAddresses) {
 				_.each(roadAddresses, function (ra) {
 					removeFormedPart(ra.roadAddressNumber, ra.roadAddressPartNumber);
 				});
 			});
         
-			projCollection.setFormedParts(_.filter(projCollection.getFormedParts(), function (part) {
+			setFormedParts(_.filter(getFormedParts(), function (part) {
 				return part.roadNumber.toString() !== roadNumber.toString() || part.roadPartNumber.toString() !== roadPartNumber.toString();
 			}));
         
-			refreshRoadPartsDisplay(projCollection);
+			refreshRoadPartsDisplay();
 			updateSaveButtonState(currentProject);
 		};
 
 		const removeReservedPart = function (roadNumber, roadPartNumber) {
 			markAsChanged();
         
-			projCollection.setReservedParts(_.filter(projCollection.getReservedParts(), function (part) {
+			setReservedParts(_.filter(getReservedParts(), function (part) {
 				return part.roadNumber.toString() !== roadNumber.toString() || part.roadPartNumber.toString() !== roadPartNumber.toString();
 			}));
         
 			removeRenumberedPart(roadNumber, roadPartNumber);
-			refreshRoadPartsDisplay(projCollection);
+			refreshRoadPartsDisplay();
 			updateSaveButtonState(currentProject);
 		};
 
@@ -677,7 +630,7 @@ export function ProjectDetailsForm(callbacks = {}) {
 			const isReserved = $(this).hasClass('reservedList');
 
 			if (canDeleteRoadParts()) {
-				const partsList = isReserved ? projCollection.getReservedParts() : projCollection.getFormedParts();
+				const partsList = isReserved ? getReservedParts() : getFormedParts();
           
 				// Verify if the part exists in the collection to determine if confirmation is needed
 				const partExists = partsList.some(p => p.roadNumber.toString() === roadNumber.toString() && p.roadPartNumber.toString() === roadPartNumber.toString());
@@ -708,10 +661,10 @@ export function ProjectDetailsForm(callbacks = {}) {
 		});
 	};
 
-	const refreshRoadPartsDisplay = function (projCollection) {
-		$('#reservedRoads').html(roadPartList(projCollection.getReservedParts(), 'reserved'));
+	const refreshRoadPartsDisplay = function () {
+		$('#reservedRoads').html(roadPartList(getReservedParts(), 'reserved'));
 		if ($('#newReservedRoads').length) {
-			$('#newReservedRoads').html(roadPartList(projCollection.getFormedParts(), 'formed'));
+			$('#newReservedRoads').html(roadPartList(getFormedParts(), 'formed'));
 		}
 	};
 
@@ -719,10 +672,10 @@ export function ProjectDetailsForm(callbacks = {}) {
 		renderForm,
 		renderFooter,
 		bindEvents,
+		requestClose: exitToMainMenu,
 		roadPartList,
 		getDatePicker: () => startDatePicker,
 		markAsChanged,
-		markAsSaved,
-		getUnsavedChangesState
+		markAsSaved
 	};
 }

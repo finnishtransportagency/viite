@@ -9,6 +9,7 @@ import { ProjectActionMenu } from '@view/project-menu/project-action-menu/Projec
 import { ProjectMenu } from '@view/project-menu/ProjectMenu.js';
 import { ViiteEnumerations } from '@utils/ViiteEnumerations.js';
 import { dateutil } from '@utils/DateUtils.js';
+import { getProjects, getProjectsWithLinksById, clearRoadAddressProjects, reOpenProjectById, getProjectStates } from '@model/ProjectCollection.js';
 
 import { getStartupParameters, getSessionUsername } from '@model/ApplicationModel.js';
 
@@ -31,9 +32,7 @@ export function ProjectList(options = {}) {
 
 		projectMenuInstance = new ProjectMenu('#menu-container', {
 			projectMenu: actionMenu,
-			projectCollection: options.projectCollection,
 			projectLinkLayer: options.projectLinkLayer,
-			selectedProjectLinkProperty: options.selectedProjectLinkProperty,
 			mainMenu: options.mainMenu,
 			canUseDevTools: canUseDevTools,
 			map: options.map,
@@ -139,7 +138,7 @@ export function ProjectList(options = {}) {
 			clearInterval(pollProjects);
 			ensureProjectMenu();
 			if (status === projectStatus.ErrorInViite.value) {
-				options.projectCollection.reOpenProjectById(id, {
+				reOpenProjectById(id, {
 					onReOpenedProject: () => openProjectSteps(id)
 				});
 			} else {
@@ -170,15 +169,15 @@ export function ProjectList(options = {}) {
 	const handleCreateNew = () => {
 		clearInterval(pollProjects);
 		modalContainer.close();
-		options.projectCollection.clearRoadAddressProjects();
+		clearRoadAddressProjects();
 		const newProj = { id: 0, name: '', startDate: '', additionalInfo: '', createdBy: '' };
 		const projectMenu = ensureProjectMenu();
-		projectMenu.showProjectDetails(newProj, true, options.projectCollection, newProj);
+		projectMenu.showProjectDetails(newProj, true, newProj);
 		$('.edit-mode-btn:visible').click();
 	};
 
 	const fetchProjects = () => {
-		options.projectCollection.getProjects(state.onlyActive, (projects) => {
+		getProjects(state.onlyActive, (projects) => {
 			state.projects = projects.filter(p => p.statusCode !== projectStatus.Deleted.value);
 			stopLoading();
 		});
@@ -186,7 +185,7 @@ export function ProjectList(options = {}) {
 
 	const openProjectSteps = (projectId) => {
 		Spinner.show();
-		options.projectCollection.getProjectsWithLinksById(projectId).then(result => {
+		getProjectsWithLinksById(projectId).then(result => {
 			hide();
 			const projectMenu = ensureProjectMenu();
 			projectMenu.openProject(result);
@@ -306,7 +305,7 @@ export function ProjectList(options = {}) {
 		modalContainer = new ModalContainer({ onClose: hide });
 		modalContainer.open({ title: 'Tieosoiteprojektit', content: $container });
 		fetchProjects();
-		pollProjects = setInterval(() => options.projectCollection.getProjectStates(state.projects.map(p => p.id)), 30000);
+		pollProjects = setInterval(() => getProjectStates(state.projects.map(p => p.id)), 30000);
 	}
 
 	function hide() {
