@@ -1,6 +1,7 @@
 import { showToast } from '@components/toast/Toast.js';
 import { searchLocation } from '@model/LocationSearch.js';
 import { moveMapToCoordinates } from '@view/map/MapView.js';
+import { selectLinkFromSearch } from '@view/map/layers/LinkPropertyLayer.js';
 import { button } from '@components/button/Button.js';
 
 const TOOLTIP = `Hae katuosoitteella (esim. 'Aputie 10', 'Aputie, Vihti', tai 'Aputie 10, Vihti'),
@@ -62,6 +63,7 @@ export function SearchBox(map) {
 				lat: result.lat,
         zoom: 10
 			});
+			selectLinkFromSearch(result);
 		}
 	}
 

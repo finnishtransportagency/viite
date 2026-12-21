@@ -28,7 +28,7 @@ const convertRoadMaintainersToNumbers = function(projects) {
 function createCallbackRequestor(getParameters) {
 	const requestor = latestResponseRequestor(getParameters);
 	return function (parameter, callback) {
-		requestor(parameter).then(callback);
+		return requestor(parameter).then(callback);
 	};
 }
 

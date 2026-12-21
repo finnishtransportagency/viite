@@ -57,11 +57,12 @@ export function RoadCollection() {
 		roadLinkGroups[indexOfGroupToBeUpdated] = fetchedGroupThatWasClicked;
 	};
 
-	function fetch(boundingBox, zoom) {
-		getRoadLinks({
+	function fetch(boundingBox, zoom, callback) {
+		return getRoadLinks({
 			boundingBox: boundingBox, zoom: zoom
 		}, function (fetchedRoadLinks) {
 			fetchProcess(fetchedRoadLinks, zoom);
+			if (callback) return callback();
 		});
 	}
 

@@ -16,6 +16,8 @@ import { addLayers, clearLayers, drawCalibrationMarkers, toggleInteractionsActiv
 import { LinkPropertyMarker } from '../markers/LinkPropertyMarker.js';
 import { CalibrationPoint } from '../markers/CalibrationPointMarker.js';
 import { getSelectedLayer, getRoadVisibility } from '@model/ApplicationModel.js';
+import { showToast } from '@components/toast/Toast.js';
+import { findSearchResultFeature } from './FindClosestSearchResultFeature.js';
 
 let _instance = null;
 
@@ -24,6 +26,7 @@ export function redrawLinkPropertyLayer() { return _instance.redraw(); }
 export function highlightProject(featureLinkId) { return _instance.highlightProject(featureLinkId); }
 export function highlightReservedRoads(reservedOLFeatures) { return _instance.highlightReservedRoads(reservedOLFeatures); }
 export function clearLinkPropertyLayer() { return _instance.clearOnProjectClose(); }
+export function selectLinkFromSearch(result) { return _instance.selectLinkFromSearch(result); }
 
 export function initLinkPropertyLayer(map, roadLayer, selectedLinkProperty, roadCollection) {
 
@@ -220,13 +223,7 @@ export function initLinkPropertyLayer(map, roadLayer, selectedLinkProperty, road
 			if (ctrlPressed) {
 				modifyPreviousSelection(ctrlPressed, selection);
 			} else {
-				selectedLinkProperty.close();
-				setGeneralOpacity(0.2);
-				if (selection.roadNumber !== 0) {
-					roadCollection.setClickedLinearLocationId(selection.linearLocationId);
-					roadCollection.fetchWholeRoadPart(selection.roadNumber, selection.roadPartNumber, selection);
-				}
-				selectedLinkProperty.open(selection, true, visibleFeatures);
+				openSingleSelection(selection, visibleFeatures);
 			}
 		} else {
 			selectedLinkProperty.close();
@@ -248,6 +245,50 @@ export function initLinkPropertyLayer(map, roadLayer, selectedLinkProperty, road
 			selectedLinkProperty.close();
 		}
 	});
+
+	function openSingleSelection(selection, visibleFeatures) {
+		selectedLinkProperty.close();
+		setGeneralOpacity(0.2);
+		if (selection.roadNumber !== 0) {
+			roadCollection.setClickedLinearLocationId(selection.linearLocationId);
+			roadCollection.fetchWholeRoadPart(selection.roadNumber, selection.roadPartNumber, selection);
+		}
+		selectedLinkProperty.open(selection, true, visibleFeatures);
+	}
+
+	function selectSearchResult(result) {
+		if (!isActiveLayer || !result?.selection) return;
+
+		const view = map.getView();
+		const center = view.getCenter().slice();
+		const zoom = zoomlevels.getViewZoom(map);
+		const isCurrentSearch = () => {
+			const currentCenter = view.getCenter();
+			return isActiveLayer &&
+				currentCenter[0] === center[0] && currentCenter[1] === center[1] &&
+				zoomlevels.getViewZoom(map) === zoom;
+		};
+
+		roadCollection.fetch(view.calculateExtent(map.getSize()).join(','), zoom + 1, function () {
+			if (!isCurrentSearch()) return;
+			const visibleFeatures = getVisibleFeatures();
+			const extent = view.calculateExtent(map.getSize());
+			const selectableFeatures = [roadLayer.layer, underConstructionRoadLayer, unAddressedRoadLayer]
+				.flatMap(layer => layer.getSource().getFeaturesInExtent(extent));
+			const feature = findSearchResultFeature(selectableFeatures, result, view.getResolution() * 10);
+			if (feature) {
+				if (result.resultType === 'linkId') {
+					selectedLinkProperty.close();
+					setGeneralOpacity(0.2);
+					selectedLinkProperty.openByLinkId(result.selection.linkId, visibleFeatures);
+				} else {
+					openSingleSelection(feature.linkData, visibleFeatures);
+				}
+			} else {
+				showToast('Haettua tieosoitetta tai linkkiä ei voitu valita kartalta', { type: 'error' });
+			}
+		});
+	}
 
 	const addFeaturesToSelection = function (features) {
 		const olUids = _.map(selectSingleClick.getFeatures().getArray(), function (feature) {
@@ -532,6 +573,7 @@ export function initLinkPropertyLayer(map, roadLayer, selectedLinkProperty, road
     highlightProject: highlightProjectInternal,
 		highlightReservedRoads: highlightReservedRoadsInternal,
 		clearOnProjectClose,
+		selectLinkFromSearch: selectSearchResult,
 		show: showLayer,
 		hide: hideLayer,
 		isDirty,

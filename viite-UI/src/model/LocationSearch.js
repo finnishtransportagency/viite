@@ -70,7 +70,10 @@ function roadLocationAPIResultParser(roadData, addressMValue) {
 	}
 	const title = constructTitle(roadData);
 	if (lon && lat) {
-		return [{title: title, x: lon, y: lat, resultType: "road"}];
+		return [{
+			title: title, x: lon, y: lat, resultType: "road",
+			selection: { linkId: roadData.linkId, linearLocationId: roadData.linearLocationId }
+		}];
 	} else {
 		return [];
 	}
@@ -92,9 +95,12 @@ const getCoordinatesFromSearchInput = function (input) {
 			if (item && item.linkId && item.linkId[0]) {
 				partialResult = _.first(item.linkId);
 				partialResult.title = `linkId, ${input.search}`;
+				partialResult.resultType = 'linkId';
+				partialResult.selection = { linkId: input.search.trim() };
 			} else if (item && item.mtkId && item.mtkId[0]) {
 				partialResult = _.first(item.mtkId);
 				partialResult.title = `mtkId, ${input.search}`;
+				partialResult.selection = { mmlId: input.search.trim() };
 			} else if (item && item.road && item.road[0]) {
 				const sortedRoad = _.sortBy(_.sortBy(item.road, function (addr) {
 					return addr.addrMRange.start;
@@ -106,6 +112,8 @@ const getCoordinatesFromSearchInput = function (input) {
 			} else if (item && item.roadM && item.roadM[0]) {
 				partialResult = _.first(item.roadM);
 				partialResult.title = 'Tieosoite, ' + input.search;
+				const [roadNumber, roadPartNumber, addrM, trackCode] = input.search.trim().split(/[/\s]+/).map(Number);
+				partialResult.selection = { roadNumber, roadPartNumber, addrM, trackCode };
 			}
 
 			if (partialResult) {

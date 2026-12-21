@@ -133,11 +133,20 @@ export function SelectedLinkProperty(roadCollection) {
 		} else {
 			openDoubleClick(data);
 		}
+		displaySelection(visibleFeatures);
+	};
+
+	const openByLinkId = function (linkId, visibleFeatures) {
+		setCurrent(roadCollection.getByLinkId(linkId));
+		displaySelection(visibleFeatures.filter(feature => feature.linkData?.linkId === linkId));
+	};
+
+	function displaySelection(visibleFeatures) {
 		processOlFeatures(visibleFeatures);
 		const selectedDisplayData = extractDataForDisplay(get());
 		linkPropertyLayer?.onLinkPropertySelected(selectedDisplayData);
 		setMainMenuState('linkInfo', selectedDisplayData);
-	};
+	}
 
 	function processOlFeatures(visibleFeatures) {
 		const selectedFeatures = _.filter(visibleFeatures, function (vf) {
@@ -173,6 +182,7 @@ export function SelectedLinkProperty(roadCollection) {
 		setLinkPropertyLayer: setLinkPropertyLayer,
 		close: close,
 		open: open,
+		openByLinkId: openByLinkId,
 		openCtrl: openCtrl,
 		isDirty: isDirty,
 		get: get,
