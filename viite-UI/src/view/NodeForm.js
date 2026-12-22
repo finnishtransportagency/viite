@@ -394,9 +394,9 @@
           return '<td class="' + tableRowClass + '">' + rowInfo.roadNumber + '</td>' +
             '<td class="' + tableRowClass + '">' + rowInfo.roadPartNumber + '</td>' +
             '<td class="' + tableRowClass + '">' + rowInfo.addr + '</td>' +
-            '<td class="' + tableRowClass + '">' + rowInfo.beforeAfter + '</td>' +
-            ((options && options.showRoadStartDate) ? '<td class="' + tableRowClass + '">' + (rowInfo.roadStartDate || '') + '</td>' : '');
-        };
+            '<td class="' + tableRowClass + '">' + rowInfo.beforeAfter + '</td>';
+          // ((options && options.showRoadStartDate) ? '<td class="' + tableRowClass + '">' + (rowInfo.roadStartDate || '') + '</td>' : '');
+          };
 
         var rowsInfo = getNodePointsRowsInfo(nodePointsInfo);
         var htmlTable = '';
@@ -431,8 +431,8 @@
               roadPartNumber: point.roadPartNumber,
               addr: point.addrM,
               beforeAfter: point.beforeAfter,
-              type: point.type,
-              roadStartDate: point.roadStartDate
+              type: point.type
+              // roadStartDate: point.roadStartDate
             };
             nodePointsRows.push(row);
           });
@@ -466,8 +466,8 @@
               roadPartNumber: first.roadPartNumber,
               addr: first.addr,
               beforeAfter: "EJ",
-              type: first.type,
-              roadStartDate: latestRoadStartDate
+              type: first.type
+              // roadStartDate: latestRoadStartDate
             };
           });
 
@@ -480,8 +480,8 @@
               roadPartNumber: first.roadPartNumber,
               addr: first.addr,
               beforeAfter: (first.beforeAfter === 1 ? "E" : "J"),
-              type: first.type,
-              roadStartDate: first.roadStartDate
+              type: first.type
+              // roadStartDate: first.roadStartDate
             };
           });
 
@@ -501,7 +501,7 @@
           ' <th class="node-points-table-header">OSA</th>' +
           ' <th class="node-points-table-header">ET</th>' +
           ' <th class="node-points-table-header">EJ</th>' +
-          ((options && options.showRoadStartDate) ? ' <th class="node-points-table-header">ALKUPVM</th>' : '') +
+          // ((options && options.showRoadStartDate) ? ' <th class="node-points-table-header">ALKUPVM</th>' : '') +
           '</tr>';
       };
 
